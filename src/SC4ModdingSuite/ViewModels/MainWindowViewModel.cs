@@ -1838,9 +1838,75 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public RadioStationPack.Kind RadioAddKind => (RadioStationPack.Kind)RadioAddKindIndex;
 
-    private void UpdateIsRadioPack() =>
+    private void UpdateIsRadioPack()
+    {
         IsRadioPack = RadioStationPack.IsPackPath(_service.CurrentPath)
                       || _service.Entries.Any(e => RadioStationPack.IsPackType(e.TGI.TypeID));
+        OnPropertyChanged(nameof(ShowRadioPackTools));
+    }
+
+    /// <summary>
+    /// RADIO PACK tools are shown for a station pack and for an empty package, so a whole
+    /// station can be built from NEW: add the MP3 files, set the logo, save as .sc4radio.
+    /// </summary>
+    public bool ShowRadioPackTools => _service.HasOpenFile && (IsRadioPack || _service.Entries.Count == 0);
+
+    /// <summary>
+    /// "SET LOGO..." (RADIO PACK toolbar): stores the image as the pack's logo
+    /// (0x5AD10CA2 / 0x5AD10CA3 / 0, uncompressed), replacing the current one.
+    /// </summary>
+    public void SetRadioLogo(string path)
+    {
+        if (!_service.HasOpenFile)
+        {
+            return;
+        }
+
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            var format = RadioStationPack.ImageExtension(bytes);
+            if (format is null)
+            {
+                StatusMessage = $"{Path.GetFileName(path)} is not a PNG, JPEG, BMP or GIF image.";
+                return;
+            }
+
+            var existing = _service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeLogo && e.TGI.GroupID == RadioStationPack.Group);
+            if (existing is null)
+            {
+                _service.AddNewEntry(new TGI(RadioStationPack.TypeLogo, RadioStationPack.Group, 0), bytes, compress: false);
+            }
+            else
+            {
+                var replaced = _service.ReplaceEntryBytes(existing, bytes);
+                if (replaced.IsCompressed)
+                {
+                    try
+                    {
+                        _service.SetEntryCompression(replaced, false);
+                    }
+                    catch
+                    {
+                        // The image bytes are stored either way.
+                    }
+                }
+            }
+
+            ReloadEntries();
+            var logoVm = Entries.FirstOrDefault(e => e.Entry.TGI.TypeID == RadioStationPack.TypeLogo);
+            if (logoVm is not null)
+            {
+                SelectedEntry = logoVm;
+            }
+
+            StatusMessage = $"Station logo set from {Path.GetFileName(path)} ({format.TrimStart('.').ToUpperInvariant()}, {bytes.Length:N0} bytes) - remember to save the package. A square image looks best: the game shows it at 96 x 96.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error setting the logo: {ex.Message}";
+        }
+    }
 
     private DBPFEntry? RadioSongListEntry() =>
         _service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeSongList && e.TGI.GroupID == RadioStationPack.Group);

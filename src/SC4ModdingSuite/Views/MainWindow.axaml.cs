@@ -228,7 +228,8 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Save SC4 (DBPF) file as",
-            SuggestedFileName = document.Service.CurrentPath is { } currentPath ? Path.GetFileName(currentPath) : "new_package.dat",
+            SuggestedFileName = document.Service.CurrentPath is { } currentPath ? Path.GetFileName(currentPath)
+                : document.IsRadioPack ? "New Station" + RadioStationPack.Extension : "new_package.dat",
             FileTypeChoices = new List<FilePickerFileType> { Sc4PackageFileType, FilePickerFileTypes.All },
         });
 

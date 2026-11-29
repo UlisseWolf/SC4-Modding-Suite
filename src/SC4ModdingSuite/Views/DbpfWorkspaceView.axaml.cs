@@ -651,6 +651,32 @@ public partial class DbpfWorkspaceView : UserControl
         ViewModel.AddRadioAudioFiles(ViewModel.RadioAddKind, paths);
     }
 
+    /// <summary>"SET LOGO..." (RADIO PACK): sets the station pack's logo image.</summary>
+    private async void OnSetRadioLogoClick(object? sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.HasOpenFile)
+        {
+            return;
+        }
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose the station logo",
+            AllowMultiple = false,
+            FileTypeFilter = new List<FilePickerFileType>
+            {
+                new("Images") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif" } },
+                FilePickerFileTypes.All,
+            },
+        });
+
+        var path = files.FirstOrDefault()?.TryGetLocalPath();
+        if (path is not null)
+        {
+            ViewModel.SetRadioLogo(path);
+        }
+    }
+
     private async void OnConvertFormatClick(object? sender, RoutedEventArgs e)
     {
         if (!ViewModel.HasOpenFile)

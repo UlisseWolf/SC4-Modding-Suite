@@ -203,7 +203,7 @@
                 <Button Content="RECORDER..." Click="OnRecorderClick" Margin="0,0,0,4"
                         ToolTip.Tip="Entries added/changed this session (Ilive Reader's Patch Manager) - export just those as a patch .dat" />
                 <!-- SC4Radio-Station station pack (.sc4radio) tools, only for a station pack. -->
-                <StackPanel Orientation="Horizontal" IsVisible="{Binding IsRadioPack}" Margin="12,0,0,0">
+                <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowRadioPackTools}" Margin="12,0,0,0">
                     <TextBlock Text="RADIO PACK:" VerticalAlignment="Center" FontSize="11" Classes="status" Margin="0,0,8,4" />
                     <ComboBox SelectedIndex="{Binding RadioAddKindIndex}" MinWidth="130" Margin="0,0,6,4"
                               ToolTip.Tip="What the MP3 files you add are: music, DJ announcements, jingles or commercials">
@@ -214,6 +214,8 @@
                     </ComboBox>
                     <Button Content="ADD MP3..." Click="OnAddRadioMp3Click" Margin="0,0,6,4"
                             ToolTip.Tip="Add MP3 files to the station pack, uncompressed, with the next free instances and their song list lines" />
+                    <Button Content="SET LOGO..." Click="OnSetRadioLogoClick" Margin="0,0,6,4"
+                            ToolTip.Tip="Set the station logo (PNG, JPEG, BMP or GIF; square, 256 x 256 or larger, looks best)" />
                     <Button Content="CLEAN SONG LIST" Command="{Binding CleanRadioSongListCommand}" Margin="0,0,0,4"
                             ToolTip.Tip="Remove song list lines whose audio entry was deleted, and report audio entries with no line" />
                 </StackPanel>

@@ -188,10 +188,14 @@ and logo.
   and bitrate, and **PLAY / STOP** plays it (Windows built-in MCI, `afplay` on macOS,
   `ffplay`/`mpg123`/`mpv`/`vlc` on Linux). The logo opens in the image viewer, and the song
   list is editable text.
-- **RADIO PACK** tools (SC4 TOOLS row, shown for a station pack): **ADD MP3...** adds files
-  as music, DJ, jingle or commercial with the next free instances and their song list lines;
-  **CLEAN SONG LIST** drops lines of deleted entries. Selecting the song list reports any
-  problem that would stop the DLL from playing part of the pack.
+- **RADIO PACK** tools (SC4 TOOLS row, shown for a station pack and for an empty package):
+  **ADD MP3...** adds files as music, DJ, jingle or commercial with the next free instances
+  and their song list lines; **SET LOGO...** sets or replaces the logo; **CLEAN SONG LIST**
+  drops lines of deleted entries. Selecting the song list reports any problem that would
+  stop the DLL from playing part of the pack.
+- **A station from scratch:** NEW, then ADD MP3... for the music (and the DJ, jingles and
+  commercials), SET LOGO..., and SAVE AS `<Station>.sc4radio` into
+  `Plugins\085-radio-stations\<Station>\`.
 - Pack audio is always saved uncompressed, because the DLL plays it straight from the file.
 - Export names songs after their file name (`.mp3`) and the logo after its format.
 
