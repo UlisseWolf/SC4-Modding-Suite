@@ -51,6 +51,8 @@ shell_merge = "MESCLAR DATs..."
 shell_merge_tooltip = "Mescla vários arquivos .dat em um novo arquivo, ou na aba ativa"
 shell_directory_sync = "SINCRONIZAR DIRETÓRIO..."
 shell_directory_sync_tooltip = "Compara o subarquivo Directory (DIR) da aba ativa com suas entradas reais e permite pular para a selecionada"
+shell_radio_pack = "PACOTE DE RÁDIO..."
+shell_radio_pack_tooltip = "Empacota uma pasta de estação de rádio (arquivos MP3, subpastas DJ/Jingle/Commercials, logotipo) em um arquivo .sc4radio para o SC4Radio-Station"
 shell_close_tab_tooltip = "Fechar esta aba"
 
 # NOTA: propositalmente sem a chave "toolbar_property_db" aqui - o antigo botão

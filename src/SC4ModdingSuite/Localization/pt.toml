@@ -51,6 +51,8 @@ shell_merge = "UNIR DATs..."
 shell_merge_tooltip = "Une vários ficheiros .dat num ficheiro novo, ou no separador ativo"
 shell_directory_sync = "SINCRONIZAR DIRETÓRIO..."
 shell_directory_sync_tooltip = "Compara o subficheiro Directory (DIR) do separador ativo com as suas entradas reais e permite saltar para a selecionada"
+shell_radio_pack = "PACOTE DE RÁDIO..."
+shell_radio_pack_tooltip = "Junta uma pasta de estação de rádio (ficheiros MP3, subpastas DJ/Jingle/Commercials, logótipo) num ficheiro .sc4radio para o SC4Radio-Station"
 shell_close_tab_tooltip = "Fechar este separador"
 
 # NOTA: propositadamente sem a chave "toolbar_property_db" aqui - o antigo botão

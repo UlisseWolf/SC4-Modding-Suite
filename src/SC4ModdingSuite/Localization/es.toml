@@ -51,6 +51,8 @@ shell_merge = "FUSIONAR DAT..."
 shell_merge_tooltip = "Fusiona varios archivos .dat en uno nuevo, o en la pestaña activa"
 shell_directory_sync = "SINCRONIZAR DIRECTORIO..."
 shell_directory_sync_tooltip = "Compara el subarchivo Directory (DIR) de la pestaña activa con sus entradas reales y permite saltar a la seleccionada"
+shell_radio_pack = "PAQUETE DE RADIO..."
+shell_radio_pack_tooltip = "Empaqueta una carpeta de emisora de radio (archivos MP3, subcarpetas DJ/Jingle/Commercials, logotipo) en un archivo .sc4radio para SC4Radio-Station"
 shell_close_tab_tooltip = "Cerrar esta pestaña"
 
 # NOTA: no hay una clave "toolbar_property_db" aquí, a propósito - el antiguo botón

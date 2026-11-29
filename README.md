@@ -12,7 +12,7 @@
 
 </div>
 
-SC4 Modding Suite opens `.dat`, `.sc4lot`, `.sc4desc` and `.sc4model` files and lets you
+SC4 Modding Suite opens `.dat`, `.sc4lot`, `.sc4desc`, `.sc4model` and `.sc4radio` files and lets you
 browse every entry, edit Exemplar properties, preview and edit 3D models, work with
 localization and legacy UI resources, and batch-process whole plugin libraries. It brings the
 workflows of classic SC4 tools (Ilive Reader, SC4 Model Tweaker, the T21 Editor, Poedit-style
@@ -37,6 +37,7 @@ and write packages.
   - [T21 network lot editor](#t21-network-lot-editor)
   - [Analysis tools](#analysis-tools)
   - [Specialized formats](#specialized-formats)
+  - [Radio station packs (.sc4radio)](#radio-station-packs-sc4radio)
   - [LTEXT and translation](#ltext-and-translation)
   - [UI dialog editor](#ui-dialog-editor)
   - [Lua editor and recorder](#lua-editor-and-recorder)
@@ -172,6 +173,37 @@ Other recognized text-like formats get an editable text box; anything unrecogniz
 back to a hex + ASCII dump. PNG/FSH entries open in an image viewer with zoom and sub-image
 selection, and WAV entries can be played back on every platform.
 
+### Radio station packs (.sc4radio)
+
+Station packs of the [SC4Radio-Station](https://github.com/UlisseWolf/SC4Radio-Station) DLL
+keep a whole radio station in one DBPF file: songs, DJ announcements, jingles, commercials
+and logo.
+
+- **RADIO PACK...** (main toolbar) packs a station folder into a `.sc4radio` file: the MP3
+  files directly in the folder are the music, those in its `DJ`, `Jingle` and `Commercials`
+  subfolders the clips, plus `logo.png` (or the first image). The file is identical to the
+  one the DLL's own `make_station_dat.py` writes, and opens in a new tab.
+- Entries are named in the list (*SC4Radio Song*, *DJ*, *Jingle*, *Commercial*, *Song list*,
+  *Logo*). Selecting a song shows its file name, ID3 title, artist, album and track, length
+  and bitrate, and **PLAY / STOP** plays it (Windows built-in MCI, `afplay` on macOS,
+  `ffplay`/`mpg123`/`mpv`/`vlc` on Linux). The logo opens in the image viewer, and the song
+  list is editable text.
+- **RADIO PACK** tools (SC4 TOOLS row, shown for a station pack): **ADD MP3...** adds files
+  as music, DJ, jingle or commercial with the next free instances and their song list lines;
+  **CLEAN SONG LIST** drops lines of deleted entries. Selecting the song list reports any
+  problem that would stop the DLL from playing part of the pack.
+- Pack audio is always saved uncompressed, because the DLL plays it straight from the file.
+- Export names songs after their file name (`.mp3`) and the logo after its format.
+
+| Type ID | Content |
+|---|---|
+| `0x5AD10CA0` | Music (MP3) |
+| `0x5AD10CA4` / `0x5AD10CA5` / `0x5AD10CA6` | DJ / jingle / commercial (MP3) |
+| `0x5AD10CA1` | Song list: UTF-8 lines `<instance hex><TAB><file name>` |
+| `0x5AD10CA2` | Logo (PNG, JPEG, BMP or GIF) |
+
+All entries use Group ID `0x5AD10CA3`; audio instances are unique across the four kinds.
+
 ### LTEXT and translation
 
 - Per-language save, or save for every detected language at once.
@@ -209,8 +241,8 @@ The panel's *COPY CLIENT CONFIG* button generates this snippet with your actual 
 
 | Group | Tools |
 |---|---|
-| Read | `list_entries`, `summarize_package`, `explain_entry`, `read_exemplar`, `read_cohort`, `read_ltext`, `read_trk`, `read_mco`, `read_ld`, `read_hls`, `read_f1b`, `read_sc4path`, `read_lev`, `read_ui`, `read_s3d`, `export_fsh_png` |
-| Write | `write_exemplars`, `write_ltext`, `write_raw_entries` (all support `overwrite` and `merge`) |
+| Read | `list_entries`, `summarize_package`, `explain_entry`, `read_exemplar`, `read_cohort`, `read_ltext`, `read_trk`, `read_mco`, `read_ld`, `read_hls`, `read_f1b`, `read_sc4path`, `read_lev`, `read_ui`, `read_s3d`, `export_fsh_png`, `read_radio_pack` |
+| Write | `write_exemplars`, `write_ltext`, `write_raw_entries` (all support `overwrite` and `merge`), `create_radio_pack` |
 | Index | `index_plugins`, `index_status`, `search_index` |
 
 Full details are in the [application README](src/SC4ModdingSuite/README.md#mcp-server-mode).

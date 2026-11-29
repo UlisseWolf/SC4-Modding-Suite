@@ -52,6 +52,13 @@ public static class KnownFormats
         [0xEA5118B0] = "EFFDIR - Effect Resource Tree",
         [0xEA5118B1] = "EFFDIR - Effect Resource Tree",
         [0x6A5B7BF5] = "DBPF - Nested Package",
+        // SC4Radio-Station station packs (.sc4radio) - see RadioStationPack.
+        [RadioStationPack.TypeSong] = "SC4Radio - Song (MP3)",
+        [RadioStationPack.TypeDj] = "SC4Radio - DJ announcement (MP3)",
+        [RadioStationPack.TypeJingle] = "SC4Radio - Jingle (MP3)",
+        [RadioStationPack.TypeCommercial] = "SC4Radio - Commercial (MP3)",
+        [RadioStationPack.TypeSongList] = "SC4Radio - Song list",
+        [RadioStationPack.TypeLogo] = "SC4Radio - Station logo",
     };
 
     public static string? TryGetName(uint typeId) => Names.GetValueOrDefault(typeId);

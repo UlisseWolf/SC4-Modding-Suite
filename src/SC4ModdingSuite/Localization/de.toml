@@ -51,6 +51,8 @@ shell_merge = "DAT-DATEIEN ZUSAMMENFÜHREN..."
 shell_merge_tooltip = "Führt mehrere .dat-Dateien in einer neuen Datei zusammen, oder im aktiven Tab"
 shell_directory_sync = "VERZEICHNIS ABGLEICHEN..."
 shell_directory_sync_tooltip = "Vergleicht die Directory-Subdatei (DIR) des aktiven Tabs mit den tatsächlichen Einträgen und springt zu einem ausgewählten Eintrag"
+shell_radio_pack = "RADIO-PAKET..."
+shell_radio_pack_tooltip = "Packt einen Radiosender-Ordner (MP3-Dateien, Unterordner DJ/Jingle/Commercials, Logo) in eine .sc4radio-Datei für SC4Radio-Station"
 shell_close_tab_tooltip = "Diesen Tab schließen"
 
 # HINWEIS: Absichtlich kein Schlüssel "toolbar_property_db" hier - die frühere,

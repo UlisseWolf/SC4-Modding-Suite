@@ -185,6 +185,125 @@ internal static class DbpfTools
                 ("packagePathContains", "string", "Substring match against the containing package's own file path.", false),
                 ("limit", "number", "Maximum results to return (default 100).", false)),
             SearchIndex));
+
+        registry.Register(new ToolDefinition(
+            "read_radio_pack",
+            "Reads an SC4Radio-Station station pack (.sc4radio): every song, DJ announcement, jingle and commercial with its file name, ID3 title/artist/album/track and length, the logo format, and any problem that would stop the DLL from playing part of it.",
+            ToolHelpers.Schema(("path", "string", "Absolute path to the .sc4radio file.", true)),
+            ReadRadioPack));
+
+        registry.Register(new ToolDefinition(
+            "create_radio_pack",
+            "Packs an SC4Radio-Station radio station folder into one .sc4radio file: the MP3 files directly inside (music), those in its DJ, Jingle and Commercials subfolders, and its logo (logo.png or the first image). Same layout as the DLL's make_station_dat.py.",
+            ToolHelpers.Schema(
+                ("folder", "string", "Absolute path to the station folder (its name is the station name).", true),
+                ("outputPath", "string", "Absolute path of the .sc4radio file to write (default: <folder>/../dist/085-radio-stations/<Station>/<Station>.sc4radio, ready to zip).", false),
+                ("overwrite", "boolean", "Replace an existing file at outputPath (default false).", false)),
+            CreateRadioPack));
+    }
+
+    private static JsonNode ReadRadioPack(JsonNode? args)
+    {
+        var path = ToolHelpers.RequirePath(args);
+        var service = OpenPackage(path);
+        var songListEntry = service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeSongList && e.TGI.GroupID == RadioStationPack.Group);
+        var songList = songListEntry is null ? null : RawEntryBytes.GetDecompressed(songListEntry);
+        var names = RadioStationPack.ParseSongList(songList);
+
+        var audio = new JsonArray();
+        string? logo = null;
+        foreach (var entry in service.Entries.OrderBy(e => e.TGI.InstanceID))
+        {
+            var type = entry.TGI.TypeID;
+            if (type == RadioStationPack.TypeLogo)
+            {
+                logo = RadioStationPack.ImageExtension(RawEntryBytes.GetDecompressed(entry))?.TrimStart('.') ?? "unknown";
+            }
+
+            if (!RadioStationPack.IsAudioType(type))
+            {
+                continue;
+            }
+
+            var bytes = RawEntryBytes.GetDecompressed(entry) ?? Array.Empty<byte>();
+            var kind = RadioStationPack.Kinds.First(k => k.Type == type).Kind;
+            var item = new JsonObject
+            {
+                ["kind"] = kind.ToString(),
+                ["instance"] = $"{entry.TGI.InstanceID:X8}",
+                ["fileName"] = names.GetValueOrDefault(entry.TGI.InstanceID),
+                ["sizeBytes"] = bytes.Length,
+                ["compressed"] = entry.IsCompressed,
+            };
+            if (RadioStationPack.LooksLikeMp3(bytes))
+            {
+                var info = RadioStationPack.ReadMp3Info(bytes);
+                item["title"] = info.Title;
+                item["artist"] = info.Artist;
+                item["album"] = info.Album;
+                item["track"] = info.Track;
+                item["seconds"] = info.Duration is { } d ? Math.Round(d.TotalSeconds) : null;
+                item["bitrateKbps"] = info.BitrateKbps;
+            }
+            else
+            {
+                item["notMp3"] = true;
+            }
+
+            audio.Add(item);
+        }
+
+        var packEntries = service.Entries
+            .Where(e => RadioStationPack.IsPackType(e.TGI.TypeID))
+            .Select(e => new RadioStationPack.PackEntry(e.TGI.TypeID, e.TGI.GroupID, e.TGI.InstanceID, e.IsCompressed, e.ByteData?.Length ?? 0))
+            .ToList();
+
+        return new JsonObject
+        {
+            ["path"] = path,
+            ["station"] = Path.GetFileNameWithoutExtension(path),
+            ["counts"] = new JsonObject
+            {
+                ["songs"] = audio.Count(a => a?["kind"]?.GetValue<string>() == "Music"),
+                ["dj"] = audio.Count(a => a?["kind"]?.GetValue<string>() == "DJ"),
+                ["jingles"] = audio.Count(a => a?["kind"]?.GetValue<string>() == "Jingle"),
+                ["commercials"] = audio.Count(a => a?["kind"]?.GetValue<string>() == "Commercial"),
+            },
+            ["logo"] = logo,
+            ["audio"] = audio,
+            ["problems"] = new JsonArray(RadioStationPack.Validate(packEntries, songList).Select(p => (JsonNode?)p).ToArray()),
+        };
+    }
+
+    private static JsonNode CreateRadioPack(JsonNode? args)
+    {
+        var folder = args?["folder"]?.GetValue<string>() ?? throw new ArgumentException("Missing required \"folder\" argument.");
+        folder = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var station = Path.GetFileName(folder);
+        var outputPath = args?["outputPath"]?.GetValue<string>()
+                         ?? RadioStationPack.DefaultOutputPath(folder, Path.Combine(Path.GetDirectoryName(folder) ?? folder, "dist"));
+
+        if (File.Exists(outputPath) && args?["overwrite"]?.GetValue<bool>() != true)
+        {
+            throw new InvalidOperationException($"{outputPath} already exists: pass overwrite=true to replace it.");
+        }
+
+        var result = RadioStationPack.CreateFromFolder(folder, outputPath);
+        var counts = new JsonObject();
+        foreach (var (label, count) in result.Counts)
+        {
+            counts[label] = count;
+        }
+
+        return new JsonObject
+        {
+            ["outputPath"] = result.Path,
+            ["counts"] = counts,
+            ["logo"] = result.Logo,
+            ["sizeBytes"] = result.Size,
+            ["warnings"] = new JsonArray(result.Warnings.Select(w => (JsonNode?)w).ToArray()),
+            ["note"] = "Put the pack in Plugins\\085-radio-stations\\" + station + "\\ and remove the loose MP3 files there, or the songs play twice.",
+        };
     }
 
     private static JsonObject TgiSchema() => ToolHelpers.Schema(

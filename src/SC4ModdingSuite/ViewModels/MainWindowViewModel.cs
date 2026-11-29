@@ -51,8 +51,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         ZoomOutCommand = new RelayCommand(_ => ZoomFactor = Math.Max(ZoomFactor / 1.25, 0.1));
         ZoomResetCommand = new RelayCommand(_ => ZoomFactor = 1.0);
 
-        PlayWavCommand = new RelayCommand(_ => PlayWav(), _ => HasWavPreview);
-        StopWavCommand = new RelayCommand(_ => WavPlayer.Stop(), _ => HasWavPreview);
+        PlayWavCommand = new RelayCommand(_ => PlayWav(), _ => HasAudioPlayback);
+        StopWavCommand = new RelayCommand(_ => StopAudio(), _ => HasAudioPlayback);
+        CleanRadioSongListCommand = new RelayCommand(_ => CleanRadioSongList(), _ => IsRadioPack);
 
         LaunchPimXCommand = new RelayCommand(_ => LaunchTool(AppOptions.PimXPath, "SC4 PIM-X"));
         LaunchDataNodeCommand = new RelayCommand(_ => LaunchTool(AppOptions.DataNodePath, "SC4 DataNode"));
@@ -1787,8 +1788,220 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public bool HasWavPreview => _currentWavBytes is not null;
 
+    /// <summary>MP3 bytes of the selected SC4Radio pack song, played with <see cref="Mp3Player"/>.</summary>
+    private byte[]? _currentMp3Bytes;
+
+    /// <summary>True when the PLAY/STOP toolbar applies: a WAV entry or an SC4Radio MP3 entry.</summary>
+    public bool HasAudioPlayback => _currentWavBytes is not null || _currentMp3Bytes is not null;
+
+    private static void StopAudio()
+    {
+        WavPlayer.Stop();
+        Mp3Player.Stop();
+    }
+
     public RelayCommand PlayWavCommand { get; }
     public RelayCommand StopWavCommand { get; }
+
+    // ---------------------------------------------------------------
+    // SC4Radio-Station station packs (.sc4radio) - see Models/RadioStationPack. Songs play
+    // through the PLAY/STOP toolbar (Mp3Player), the logo shows in the image preview, the
+    // song list is editable text, and the RADIO PACK toolbar adds MP3 files with the next
+    // free instance and their song list line.
+    // ---------------------------------------------------------------
+
+    private bool _isRadioPack;
+
+    /// <summary>True when the open package is a station pack: a .sc4radio file, or any package with pack entries.</summary>
+    public bool IsRadioPack
+    {
+        get => _isRadioPack;
+        private set
+        {
+            if (SetField(ref _isRadioPack, value))
+            {
+                CleanRadioSongListCommand?.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public RelayCommand CleanRadioSongListCommand { get; }
+
+    private int _radioAddKindIndex;
+
+    /// <summary>Kind of the MP3 files "ADD MP3..." adds: 0 music, 1 DJ, 2 jingle, 3 commercial.</summary>
+    public int RadioAddKindIndex
+    {
+        get => _radioAddKindIndex;
+        set => SetField(ref _radioAddKindIndex, Math.Clamp(value, 0, 3));
+    }
+
+    public RadioStationPack.Kind RadioAddKind => (RadioStationPack.Kind)RadioAddKindIndex;
+
+    private void UpdateIsRadioPack() =>
+        IsRadioPack = RadioStationPack.IsPackPath(_service.CurrentPath)
+                      || _service.Entries.Any(e => RadioStationPack.IsPackType(e.TGI.TypeID));
+
+    private DBPFEntry? RadioSongListEntry() =>
+        _service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeSongList && e.TGI.GroupID == RadioStationPack.Group);
+
+    private byte[]? RadioSongListBytes()
+    {
+        var entry = RadioSongListEntry();
+        return entry is null ? null : RawEntryBytes.GetDecompressed(entry);
+    }
+
+    /// <summary>Problems that would stop SC4Radio-Station from playing part of the open pack (empty when it is fine).</summary>
+    public List<string> RadioPackProblems()
+    {
+        var entries = _service.Entries
+            .Where(e => RadioStationPack.IsPackType(e.TGI.TypeID))
+            .Select(e => new RadioStationPack.PackEntry(e.TGI.TypeID, e.TGI.GroupID, e.TGI.InstanceID, e.IsCompressed, e.GetSize()))
+            .ToList();
+        return RadioStationPack.Validate(entries, RadioSongListBytes());
+    }
+
+    private void LoadRadioPackPreview()
+    {
+        if (SelectedEntry is null)
+        {
+            return;
+        }
+
+        var tgi = SelectedEntry.Entry.TGI;
+        try
+        {
+            if (RadioStationPack.IsAudioType(tgi.TypeID))
+            {
+                var bytes = RawEntryBytes.GetDecompressed(SelectedEntry.Entry);
+                if (RadioStationPack.LooksLikeMp3(bytes))
+                {
+                    _currentMp3Bytes = bytes;
+                }
+            }
+            else if (tgi.TypeID == RadioStationPack.TypeSongList)
+            {
+                var problems = RadioPackProblems();
+                StatusMessage = problems.Count == 0
+                    ? "Station pack: every audio entry has its song list line."
+                    : $"Station pack: {problems.Count} problem(s) - {string.Join(" ", problems.Take(3))}";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error reading the station pack entry: {ex.Message}";
+        }
+
+        OnPropertyChanged(nameof(HasAudioPlayback));
+        PlayWavCommand.RaiseCanExecuteChanged();
+        StopWavCommand.RaiseCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// "ADD MP3..." (RADIO PACK toolbar): adds each file as a new uncompressed entry of
+    /// <paramref name="kind"/>, with the next free instance (so new songs keep the file's
+    /// order), and writes its file name into the song list (created if missing).
+    /// </summary>
+    public void AddRadioAudioFiles(RadioStationPack.Kind kind, IReadOnlyList<string> paths)
+    {
+        if (!_service.HasOpenFile || paths.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var names = RadioStationPack.ParseSongList(RadioSongListBytes());
+            var used = _service.Entries.Where(e => RadioStationPack.IsAudioType(e.TGI.TypeID)).Select(e => e.TGI.InstanceID)
+                .Concat(names.Keys).ToList();
+            var type = RadioStationPack.TypeOf(kind);
+            var added = 0;
+            var notMp3 = new List<string>();
+
+            foreach (var path in paths)
+            {
+                var bytes = File.ReadAllBytes(path);
+                if (!RadioStationPack.LooksLikeMp3(bytes))
+                {
+                    notMp3.Add(Path.GetFileName(path));
+                    continue;
+                }
+
+                var instance = RadioStationPack.NextInstance(used);
+                used.Add(instance);
+                _service.AddNewEntry(new TGI(type, RadioStationPack.Group, instance), bytes, compress: false);
+                names[instance] = Path.GetFileName(path);
+                added++;
+            }
+
+            if (added > 0)
+            {
+                WriteRadioSongList(names);
+            }
+
+            UpdateIsRadioPack();
+            ReloadEntries();
+            StatusMessage = $"Added {added} {kind} file(s) to the station pack (remember to save the package)."
+                            + (notMp3.Count > 0 ? $" Skipped, not MP3: {string.Join(", ", notMp3)}." : string.Empty);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error adding MP3 files: {ex.Message}";
+        }
+    }
+
+    /// <summary>"CLEAN SONG LIST": drops the lines of audio entries that no longer exist, and reports entries with no line.</summary>
+    private void CleanRadioSongList()
+    {
+        try
+        {
+            var names = RadioStationPack.ParseSongList(RadioSongListBytes());
+            var audio = _service.Entries.Where(e => RadioStationPack.IsAudioType(e.TGI.TypeID)).Select(e => e.TGI.InstanceID).ToHashSet();
+            var removed = names.Keys.Where(i => !audio.Contains(i)).ToList();
+            foreach (var instance in removed)
+            {
+                names.Remove(instance);
+            }
+
+            var unnamed = audio.Count(i => !names.ContainsKey(i));
+            if (removed.Count > 0)
+            {
+                WriteRadioSongList(names);
+                ReloadEntries();
+            }
+
+            StatusMessage = $"Song list: removed {removed.Count} line(s) without an audio entry"
+                            + (unnamed > 0 ? $"; {unnamed} audio entr(y/ies) have no line - add \"<instance hex><TAB><file name>.mp3\" to the song list." : ".");
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error cleaning the song list: {ex.Message}";
+        }
+    }
+
+    private void WriteRadioSongList(IEnumerable<KeyValuePair<uint, string>> names)
+    {
+        var bytes = RadioStationPack.FormatSongList(names);
+        var existing = RadioSongListEntry();
+        if (existing is null)
+        {
+            _service.AddNewEntry(new TGI(RadioStationPack.TypeSongList, RadioStationPack.Group, 0), bytes, compress: false);
+            return;
+        }
+
+        var replaced = _service.ReplaceEntryBytes(existing, bytes);
+        if (replaced.IsCompressed)
+        {
+            try
+            {
+                _service.SetEntryCompression(replaced, false);
+            }
+            catch
+            {
+                // The plain bytes are stored either way.
+            }
+        }
+    }
 
     // ---------------------------------------------------------------
     // File operations (called from MainWindow code-behind after the
@@ -1859,7 +2072,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     // ---------------------------------------------------------------
 
     /// <summary>Suggested filename for exporting the selected entry, e.g. for a save-file dialog.</summary>
-    public string? SuggestedExportFileName => SelectedEntry is null ? null : EntryExporter.FileNameFor(SelectedEntry.Entry);
+    public string? SuggestedExportFileName =>
+        SelectedEntry is null ? null
+        : RadioStationPack.IsAudioType(SelectedEntry.Entry.TGI.TypeID)
+          && RadioStationPack.ParseSongList(RadioSongListBytes()).TryGetValue(SelectedEntry.Entry.TGI.InstanceID, out var songName)
+            ? songName
+            : EntryExporter.FileNameFor(SelectedEntry.Entry);
 
     /// <summary>Exports the selected entry's raw bytes to <paramref name="filePath"/>.</summary>
     public void ExportSelectedEntry(string filePath)
@@ -2009,6 +2227,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         RefreshDisplayedEntries();
         SelectedEntry = null;
         Details = "Select an entry from the list to see its details.";
+        UpdateIsRadioPack();
     }
 
     private void OnSelectedEntryChanged()
@@ -2042,9 +2261,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasS3DPreview));
         OnPropertyChanged(nameof(ShowTextDetails));
 
-        WavPlayer.Stop();
+        StopAudio();
         _currentWavBytes = null;
+        _currentMp3Bytes = null;
         OnPropertyChanged(nameof(HasWavPreview));
+        OnPropertyChanged(nameof(HasAudioPlayback));
         OnPropertyChanged(nameof(ShowTextDetails));
         PlayWavCommand.RaiseCanExecuteChanged();
         StopWavCommand.RaiseCanExecuteChanged();
@@ -2087,6 +2308,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         LoadImagePreview();
         LoadS3DPreview();
         LoadWavPreview();
+        LoadRadioPackPreview();
         LoadSimplePreview();
         LoadLuaEditorForSelectedEntry();
         LoadUiEditorForSelectedEntry();
@@ -2233,6 +2455,29 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     }
 
                     var bytes = RawEntryBytes.GetDecompressed(entry);
+
+                    if (RadioStationPack.IsAudioType(entry.TGI.TypeID))
+                    {
+                        var names = RadioStationPack.ParseSongList(RadioSongListBytes());
+                        SimplePreviewLabel = KnownFormats.TryGetName(entry.TGI.TypeID) ?? "SC4Radio";
+                        SimplePreviewContent = RadioStationPack.DescribeAudio(
+                            entry.TGI.TypeID, entry.TGI.InstanceID, bytes, names.GetValueOrDefault(entry.TGI.InstanceID));
+                        break;
+                    }
+
+                    if (entry.TGI.TypeID == RadioStationPack.TypeLogo && HasImagePreview)
+                    {
+                        break;
+                    }
+
+                    if (entry.TGI.TypeID == RadioStationPack.TypeSongList)
+                    {
+                        // Editable UTF-8 text (SAVE TEXT): one "<instance hex><TAB><file name>" line per audio entry.
+                        SimplePreviewLabel = "SC4Radio - Song list (instance <TAB> file name)";
+                        SimplePreviewContent = Encoding.UTF8.GetString(bytes ?? Array.Empty<byte>()).TrimStart('\uFEFF');
+                        IsSimplePreviewEditable = true;
+                        break;
+                    }
 
                     if (EntryTypeClassifier.IsLtextWavXaType(entry.TGI))
                     {
@@ -3847,6 +4092,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private void PlayWav()
     {
+        if (_currentMp3Bytes is not null)
+        {
+            if (!Mp3Player.Play(_currentMp3Bytes))
+            {
+                StatusMessage = OperatingSystem.IsLinux()
+                    ? "Could not play the MP3 file: install ffmpeg (ffplay), mpg123, mpv or vlc."
+                    : "Could not play the MP3 file.";
+            }
+
+            return;
+        }
+
         if (_currentWavBytes is null)
         {
             return;
@@ -3897,6 +4154,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     if (bitmap is not null)
                     {
                         PreviewImages.Add(new ImageItemViewModel { Label = "Image", Bitmap = bitmap });
+                    }
+
+                    break;
+                }
+
+                case var logo when logo.TGI.TypeID == RadioStationPack.TypeLogo:
+                {
+                    // SC4Radio-Station pack logo: PNG/JPEG/BMP/GIF bytes as they are.
+                    var bitmap = ImageConversion.TryDecodeAnyFormat(RawEntryBytes.GetDecompressed(logo));
+                    if (bitmap is not null)
+                    {
+                        PreviewImages.Add(new ImageItemViewModel { Label = "Station logo", Bitmap = bitmap });
                     }
 
                     break;
