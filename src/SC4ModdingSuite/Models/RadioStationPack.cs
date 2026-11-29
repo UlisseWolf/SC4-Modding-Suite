@@ -20,6 +20,8 @@ namespace SC4ModdingSuite.Models;
 /// 0x5AD10CA6 / 0x5AD10CA3 / n..    commercials      (instances unique across the four kinds)
 /// 0x5AD10CA1 / 0x5AD10CA3 / 0      song list, UTF-8 lines "&lt;instance hex&gt;\t&lt;file name&gt;"
 /// 0x5AD10CA2 / 0x5AD10CA3 / 0      the logo image (PNG, JPEG, BMP or GIF)
+/// 0x5AD10CA7 / 0x5AD10CA3 / 0      the station name, UTF-8 (DLL 1.3.0+: used for packs installed by
+///                                  sc4pac, whose folder name is not the station name)
 /// </code>
 ///
 /// The song list gives every audio entry its file name; the DLL uses the name for the
@@ -36,6 +38,7 @@ public static class RadioStationPack
     public const uint TypeDj = 0x5AD10CA4;
     public const uint TypeJingle = 0x5AD10CA5;
     public const uint TypeCommercial = 0x5AD10CA6;
+    public const uint TypeStationName = 0x5AD10CA7;
 
     public enum Kind { Music, DJ, Jingle, Commercial }
 
@@ -52,7 +55,7 @@ public static class RadioStationPack
 
     public static bool IsAudioType(uint type) => type is TypeSong or TypeDj or TypeJingle or TypeCommercial;
 
-    public static bool IsPackType(uint type) => IsAudioType(type) || type is TypeSongList or TypeLogo;
+    public static bool IsPackType(uint type) => IsAudioType(type) || type is TypeSongList or TypeLogo or TypeStationName;
 
     public static uint TypeOf(Kind kind) => Kinds.First(k => k.Kind == kind).Type;
 
@@ -68,6 +71,7 @@ public static class RadioStationPack
         TypeCommercial => "SC4Radio Commercial (MP3)",
         TypeSongList => "SC4Radio Song list",
         TypeLogo => "SC4Radio Logo",
+        TypeStationName => "SC4Radio Station name",
         _ => null,
     };
 
@@ -389,6 +393,11 @@ public static class RadioStationPack
             problems.Add($"Song list line {instance:X8} ({names[instance]}) has no audio entry.");
         }
 
+        if (entries.All(e => e.Type != TypeStationName))
+        {
+            problems.Add("No station name (0x5AD10CA7): installed by sc4pac, the station is named after the .sc4radio file.");
+        }
+
         if (audio.All(e => e.Type != TypeSong))
         {
             problems.Add("No music (0x5AD10CA0): the station has nothing to play between clips.");
@@ -455,6 +464,7 @@ public static class RadioStationPack
         }
 
         entries.Add((TypeSongList, 0, FormatSongList(names)));
+        entries.Add((TypeStationName, 0, Encoding.UTF8.GetBytes(new DirectoryInfo(folder).Name)));
 
         var logo = FindLogo(folder);
         if (logo is not null)

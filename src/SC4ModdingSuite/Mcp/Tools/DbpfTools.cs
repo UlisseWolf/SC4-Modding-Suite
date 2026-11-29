@@ -209,6 +209,8 @@ internal static class DbpfTools
         var songListEntry = service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeSongList && e.TGI.GroupID == RadioStationPack.Group);
         var songList = songListEntry is null ? null : RawEntryBytes.GetDecompressed(songListEntry);
         var names = RadioStationPack.ParseSongList(songList);
+        var nameEntry = service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeStationName && e.TGI.GroupID == RadioStationPack.Group);
+        var stationName = nameEntry is null ? null : System.Text.Encoding.UTF8.GetString(RawEntryBytes.GetDecompressed(nameEntry) ?? Array.Empty<byte>()).Trim();
 
         var audio = new JsonArray();
         string? logo = null;
@@ -261,7 +263,8 @@ internal static class DbpfTools
         return new JsonObject
         {
             ["path"] = path,
-            ["station"] = Path.GetFileNameWithoutExtension(path),
+            ["station"] = stationName ?? Path.GetFileNameWithoutExtension(path),
+            ["stationNameStored"] = stationName is not null,
             ["counts"] = new JsonObject
             {
                 ["songs"] = audio.Count(a => a?["kind"]?.GetValue<string>() == "Music"),

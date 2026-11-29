@@ -2007,6 +2007,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             if (added > 0)
             {
                 WriteRadioSongList(names);
+                EnsureRadioStationName();
             }
 
             UpdateIsRadioPack();
@@ -2047,6 +2048,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             StatusMessage = $"Error cleaning the song list: {ex.Message}";
         }
+    }
+
+    /// <summary>Adds the station name entry if the pack has none: the file name, or "New Station" for a new package (editable afterwards).</summary>
+    private void EnsureRadioStationName()
+    {
+        if (_service.Entries.Any(e => e.TGI.TypeID == RadioStationPack.TypeStationName))
+        {
+            return;
+        }
+
+        var name = _service.CurrentPath is { } path ? Path.GetFileNameWithoutExtension(path) : "New Station";
+        _service.AddNewEntry(new TGI(RadioStationPack.TypeStationName, RadioStationPack.Group, 0), Encoding.UTF8.GetBytes(name), compress: false);
     }
 
     private void WriteRadioSongList(IEnumerable<KeyValuePair<uint, string>> names)
@@ -2537,6 +2550,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
                     if (entry.TGI.TypeID == RadioStationPack.TypeLogo && HasImagePreview)
                     {
+                        break;
+                    }
+
+                    if (entry.TGI.TypeID == RadioStationPack.TypeStationName)
+                    {
+                        // Editable UTF-8 text (SAVE TEXT): the name SC4Radio-Station shows for a pack installed by sc4pac.
+                        SimplePreviewLabel = "SC4Radio - Station name (shown in the game for packs installed by sc4pac)";
+                        SimplePreviewContent = Encoding.UTF8.GetString(bytes ?? Array.Empty<byte>()).TrimStart('\uFEFF').TrimEnd('\r', '\n');
+                        IsSimplePreviewEditable = true;
                         break;
                     }
 

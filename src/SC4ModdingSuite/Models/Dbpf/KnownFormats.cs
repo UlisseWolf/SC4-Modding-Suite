@@ -59,6 +59,7 @@ public static class KnownFormats
         [RadioStationPack.TypeCommercial] = "SC4Radio - Commercial (MP3)",
         [RadioStationPack.TypeSongList] = "SC4Radio - Song list",
         [RadioStationPack.TypeLogo] = "SC4Radio - Station logo",
+        [RadioStationPack.TypeStationName] = "SC4Radio - Station name",
     };
 
     public static string? TryGetName(uint typeId) => Names.GetValueOrDefault(typeId);

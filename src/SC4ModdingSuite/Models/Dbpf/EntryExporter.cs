@@ -47,7 +47,7 @@ public static class EntryExporter
         DBPFEntryEXMP exmp => exmp.IsCohort ? ".cohort" : ".exmp",
         _ when entry.TGI.TypeID == 0x5AD0E817 => ".s3d",
         _ when RadioStationPack.IsAudioType(entry.TGI.TypeID) => ".mp3",
-        _ when entry.TGI.TypeID == RadioStationPack.TypeSongList => ".txt",
+        _ when entry.TGI.TypeID is RadioStationPack.TypeSongList or RadioStationPack.TypeStationName => ".txt",
         _ when entry.TGI.TypeID == RadioStationPack.TypeLogo => LogoExtension(entry),
         _ when EntryTypeClassifier.IsLtextWavXaType(entry.TGI) => IsRiffWav(entry) ? ".wav" : ".ltext",
         _ => ".bin",

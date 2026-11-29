@@ -200,6 +200,8 @@ and logo.
 - **A station from scratch:** NEW, then ADD MP3... for the music (and the DJ, jingles and
   commercials), SET LOGO..., and SAVE AS `<Station>.sc4radio` into
   `Plugins\085-radio-stations\<Station>\`.
+- The pack stores the **station name** (the folder name, or the file name for a pack built from NEW; editable as
+  text). SC4Radio-Station 1.3.0 uses it for stations installed by sc4pac, whose folder has another name.
 - Pack audio is always saved uncompressed, because the DLL plays it straight from the file.
 - Export names songs after their file name (`.mp3`) and the logo after its format.
 
@@ -209,6 +211,7 @@ and logo.
 | `0x5AD10CA4` / `0x5AD10CA5` / `0x5AD10CA6` | DJ / jingle / commercial (MP3) |
 | `0x5AD10CA1` | Song list: UTF-8 lines `<instance hex><TAB><file name>` |
 | `0x5AD10CA2` | Logo (PNG, JPEG, BMP or GIF) |
+| `0x5AD10CA7` | Station name, UTF-8 (SC4Radio-Station 1.3.0+ names stations installed by sc4pac after it) |
 
 All entries use Group ID `0x5AD10CA3`; audio instances are unique across the four kinds.
 
