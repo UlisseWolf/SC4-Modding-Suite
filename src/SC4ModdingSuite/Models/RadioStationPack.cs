@@ -528,7 +528,7 @@ public static class RadioStationPack
         File.Move(tempPath, path, overwrite: true);
     }
 
-    /// <summary>Where a pack for <paramref name="folder"/> goes: &lt;output&gt;\&lt;Station&gt;\&lt;Station&gt;.sc4radio (SC4Radio-Station 1.3.0: one station per folder, anywhere below Plugins).</summary>
+    /// <summary>Where a pack for <paramref name="folder"/> goes: &lt;output&gt;\&lt;Station&gt;\&lt;Station&gt;.sc4radio (SC4Radio-Station 1.3.0: one station per folder of Plugins\160-radio-stations).</summary>
     public static string DefaultOutputPath(string folder, string outputRoot)
     {
         var station = new DirectoryInfo(folder).Name;

@@ -305,7 +305,7 @@ internal static class DbpfTools
             ["logo"] = result.Logo,
             ["sizeBytes"] = result.Size,
             ["warnings"] = new JsonArray(result.Warnings.Select(w => (JsonNode?)w).ToArray()),
-            ["note"] = "Install the pack in its own folder below Plugins (e.g. Plugins\\075-my-plugins\\" + station + "\\), or ship it with sc4pac. SC4Radio-Station 1.3.0+ finds it there.",
+            ["note"] = "Install the pack in its own folder of Plugins\\160-radio-stations\\" + station + "\\ (the only folder SC4Radio-Station 1.3.0 reads), or ship it with sc4pac (subfolder 160-radio-stations).",
         };
     }
 
