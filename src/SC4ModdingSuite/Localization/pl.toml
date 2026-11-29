@@ -51,6 +51,8 @@ shell_merge = "SCAL DAT..."
 shell_merge_tooltip = "Scala kilka plików .dat w nowy plik lub w aktywną kartę"
 shell_directory_sync = "SYNCHRONIZUJ KATALOG..."
 shell_directory_sync_tooltip = "Porównuje podplik Directory (DIR) aktywnej karty z jej faktycznymi wpisami i pozwala przejść do wybranego"
+shell_radio_pack = "PAKIET RADIA..."
+shell_radio_pack_tooltip = "Pakuje folder stacji radiowej (pliki MP3, podfoldery DJ/Jingle/Commercials, logo) do jednego pliku .sc4radio dla SC4Radio-Station"
 shell_close_tab_tooltip = "Zamknij tę kartę"
 
 # UWAGA: celowo brak klucza "toolbar_property_db" - dawny osobny przycisk paska

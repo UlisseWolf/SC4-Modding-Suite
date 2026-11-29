@@ -51,6 +51,8 @@ shell_merge = "FUSIONNER DES DAT..."
 shell_merge_tooltip = "Fusionne plusieurs fichiers .dat dans un nouveau fichier, ou dans l'onglet actif"
 shell_directory_sync = "SYNCHRO RÉPERTOIRE..."
 shell_directory_sync_tooltip = "Compare le sous-fichier Directory (DIR) de l'onglet actif à ses entrées réelles et permet de passer à celle sélectionnée"
+shell_radio_pack = "PACK RADIO..."
+shell_radio_pack_tooltip = "Regroupe un dossier de station de radio (fichiers MP3, sous-dossiers DJ/Jingle/Commercials, logo) dans un fichier .sc4radio pour SC4Radio-Station"
 shell_close_tab_tooltip = "Fermer cet onglet"
 
 # NOTE : pas de clé "toolbar_property_db" ici, volontairement - l'ancien bouton autonome

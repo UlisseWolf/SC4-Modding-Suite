@@ -77,9 +77,9 @@
             </WrapPanel>
         </Border>
         <Border Grid.Row="3" BorderThickness="0,0,0,1"
-                IsVisible="{Binding HasWavPreview}">
+                IsVisible="{Binding HasAudioPlayback}">
             <WrapPanel Margin="6">
-                <TextBlock Text="WAV AUDIO:" VerticalAlignment="Center" FontSize="11" Classes="status" Margin="0,0,6,4" />
+                <TextBlock Text="AUDIO:" VerticalAlignment="Center" FontSize="11" Classes="status" Margin="0,0,6,4" />
                 <Button Content="▶ PLAY" Command="{Binding PlayWavCommand}" Margin="0,0,6,4" />
                 <Button Content="■ STOP" Command="{Binding StopWavCommand}" Margin="0,0,0,4" />
             </WrapPanel>
@@ -202,6 +202,23 @@
                         ToolTip.Tip="Build an SC4PLUGINDESC XML descriptor from an Exemplar's properties (Ilive Reader's DlgXmlGen)" />
                 <Button Content="RECORDER..." Click="OnRecorderClick" Margin="0,0,0,4"
                         ToolTip.Tip="Entries added/changed this session (Ilive Reader's Patch Manager) - export just those as a patch .dat" />
+                <!-- SC4Radio-Station station pack (.sc4radio) tools, only for a station pack. -->
+                <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowRadioPackTools}" Margin="12,0,0,0">
+                    <TextBlock Text="RADIO PACK:" VerticalAlignment="Center" FontSize="11" Classes="status" Margin="0,0,8,4" />
+                    <ComboBox SelectedIndex="{Binding RadioAddKindIndex}" MinWidth="130" Margin="0,0,6,4"
+                              ToolTip.Tip="What the MP3 files you add are: music, DJ announcements, jingles or commercials">
+                        <ComboBoxItem Content="Music" />
+                        <ComboBoxItem Content="DJ" />
+                        <ComboBoxItem Content="Jingle" />
+                        <ComboBoxItem Content="Commercial" />
+                    </ComboBox>
+                    <Button Content="ADD MP3..." Click="OnAddRadioMp3Click" Margin="0,0,6,4"
+                            ToolTip.Tip="Add MP3 files to the station pack, uncompressed, with the next free instances and their song list lines" />
+                    <Button Content="SET LOGO..." Click="OnSetRadioLogoClick" Margin="0,0,6,4"
+                            ToolTip.Tip="Set the station logo from a PNG, JPEG, BMP or GIF image: it is resized to a 256 x 256 PNG, centred on a transparent square if it is not square" />
+                    <Button Content="CLEAN SONG LIST" Command="{Binding CleanRadioSongListCommand}" Margin="0,0,0,4"
+                            ToolTip.Tip="Remove song list lines whose audio entry was deleted, and report audio entries with no line" />
+                </StackPanel>
             </WrapPanel>
         </Border>
 

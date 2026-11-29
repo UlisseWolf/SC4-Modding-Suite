@@ -51,6 +51,8 @@ shell_merge = "DAT を結合..."
 shell_merge_tooltip = "複数の .dat ファイルを新しいファイル、またはアクティブなタブに結合します"
 shell_directory_sync = "ディレクトリ同期..."
 shell_directory_sync_tooltip = "アクティブなタブの Directory (DIR) サブファイルを実際のエントリと照合し、選択したエントリへ移動します"
+shell_radio_pack = "ラジオパック..."
+shell_radio_pack_tooltip = "ラジオ局フォルダー (MP3 ファイル、DJ/Jingle/Commercials サブフォルダー、ロゴ) を SC4Radio-Station 用の 1 つの .sc4radio ファイルにまとめます"
 shell_close_tab_tooltip = "このタブを閉じる"
 
 # 注意: "toolbar_property_db" キーは意図的にありません - 以前のツールバーの

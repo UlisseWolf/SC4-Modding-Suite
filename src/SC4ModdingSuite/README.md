@@ -259,6 +259,7 @@ If you need a specific, predictable TGI, don't use an all-zero Group ID.
 | `read_ui` | Legacy UI element tree (IID/id/caption/props, recursive) | `UiLegacyParser` |
 | `read_s3d` | Model metadata: vertex/material/mesh-group counts, material texture refs | `S3DParser` (no geometry export - matches dbpf-mcp's own scope) |
 | `export_fsh_png` | Decodes an FSH entry's first image, writes it as a `.png` | `DBPFEntryFSH.Image` + SixLabors |
+| `read_radio_pack` | SC4Radio-Station `.sc4radio` pack: every song/DJ/jingle/commercial with file name, ID3 tags and length, the logo format, and problems that would stop the DLL playing part of it | `RadioStationPack` |
 
 #### Write
 
@@ -272,6 +273,12 @@ rather than silently overwriting. Duplicate TGIs within one call's `entries` are
 | `write_exemplars` | New DBPF package with new Exemplar/Cohort entries + properties (type inferred from a `propertyRegistryPath`, or declared explicitly) | `DbpfService` + `ExemplarEncodeWorkaround` (see below) |
 | `write_ltext` | New DBPF package with new LTEXT entries | `DbpfService.UpsertLtextEntry` |
 | `write_raw_entries` | Arbitrary bytes (base64-encoded) at any TGI, no format decoding - for kinds without a dedicated encoder here (KEYCFG, TAB, RUL, EFFDIR, PNG, FSH, ...) | `DbpfService.AddNewEntry` |
+
+`create_radio_pack` packs an SC4Radio-Station station folder (MP3 files, `DJ`/`Jingle`/`Commercials`
+subfolders, logo) into a `.sc4radio` file, with the same layout as the DLL's `make_station_dat.py`
+(the logo is resized to a 256 × 256 PNG).
+Its `outputPath` is optional (default `<folder>/../dist/085-radio-stations/<Station>/<Station>.sc4radio`)
+and it takes `overwrite` but not `merge`. Backed by `RadioStationPack.CreateFromFolder`.
 
 `propertyRegistryPath` (optional, on the Exemplar/Cohort/`explain_entry` tools): a
 `new_properties.xml` path for real property names instead of bare `0x...` IDs - the same

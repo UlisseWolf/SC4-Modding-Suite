@@ -87,7 +87,13 @@ public static class DbpfWriter
             }
         }
 
-        var directoryBytes = BuildDirectoryBytes(entries);
+        // SC4Radio-Station plays pack audio straight from the file, so those entries are
+        // always written uncompressed (MP3 does not shrink with QFS anyway).
+        var payloads = entries.Select(e => StoredAsCompressed(e) || !e.IsCompressed
+            ? e.ByteData ?? Array.Empty<byte>()
+            : QFS.Decompress(e.ByteData ?? Array.Empty<byte>()) ?? Array.Empty<byte>()).ToList();
+
+        var directoryBytes = BuildDirectoryBytes(entries.Where(StoredAsCompressed).ToList());
 
         // Entry offsets are simply cumulative sizes starting right after the header -
         // same as Ilive Reader's ReIndex().
@@ -96,7 +102,7 @@ public static class DbpfWriter
         for (int i = 0; i < entries.Count; i++)
         {
             offsets[i] = runningOffset;
-            runningOffset += (uint)(entries[i].ByteData?.Length ?? 0);
+            runningOffset += (uint)payloads[i].Length;
         }
 
         uint directoryOffset = 0;
@@ -116,9 +122,8 @@ public static class DbpfWriter
         {
             WriteHeader(stream, indexEntryCount, indexPosition, indexLength);
 
-            foreach (var entry in entries)
+            foreach (var bytes in payloads)
             {
-                var bytes = entry.ByteData ?? Array.Empty<byte>();
                 stream.Write(bytes, 0, bytes.Length);
             }
 
@@ -131,7 +136,7 @@ public static class DbpfWriter
 
             for (int i = 0; i < entries.Count; i++)
             {
-                var size = (uint)(entries[i].ByteData?.Length ?? 0);
+                var size = (uint)payloads[i].Length;
                 WriteIndexRecord(stream, indexRecord, entries[i].TGI, offsets[i], size);
             }
 
@@ -149,6 +154,10 @@ public static class DbpfWriter
 
         File.Move(tempPath, path);
     }
+
+    /// <summary>True if the entry goes to disk compressed: everything compressed except SC4Radio pack audio.</summary>
+    private static bool StoredAsCompressed(DBPFEntry entry) =>
+        entry.IsCompressed && !RadioStationPack.IsAudioType(entry.TGI.TypeID);
 
     private static bool IsDirectoryEntry(DBPFEntry entry)
     {

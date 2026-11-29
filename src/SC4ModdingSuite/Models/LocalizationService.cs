@@ -138,6 +138,8 @@ public sealed class LocalizationService : INotifyPropertyChanged
     public string ShellMergeTooltip => Get("shell_merge_tooltip");
     public string ShellDirectorySync => Get("shell_directory_sync");
     public string ShellDirectorySyncTooltip => Get("shell_directory_sync_tooltip");
+    public string ShellRadioPack => Get("shell_radio_pack");
+    public string ShellRadioPackTooltip => Get("shell_radio_pack_tooltip");
     public string ShellCloseTabTooltip => Get("shell_close_tab_tooltip");
 
 

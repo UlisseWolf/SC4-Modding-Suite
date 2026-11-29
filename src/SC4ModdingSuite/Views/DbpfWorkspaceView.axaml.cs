@@ -630,6 +630,53 @@ public partial class DbpfWorkspaceView : UserControl
             : $"Reindex: removed {removed} stray Directory entry(ies) - Save/Save As will rebuild it fresh.");
     }
 
+    /// <summary>"ADD MP3..." (RADIO PACK): adds MP3 files to the open SC4Radio-Station station pack as the kind chosen next to the button.</summary>
+    private async void OnAddRadioMp3Click(object? sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.HasOpenFile)
+        {
+            return;
+        }
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = $"Add MP3 files to the station pack ({ViewModel.RadioAddKind})",
+            AllowMultiple = true,
+            FileTypeFilter = new List<FilePickerFileType> { new("MP3") { Patterns = new[] { "*.mp3" } }, FilePickerFileTypes.All },
+        });
+
+        var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>()
+            .OrderBy(p => System.IO.Path.GetFileName(p), RadioStationPack.NaturalComparer.Instance)
+            .ToList();
+        ViewModel.AddRadioAudioFiles(ViewModel.RadioAddKind, paths);
+    }
+
+    /// <summary>"SET LOGO..." (RADIO PACK): sets the station pack's logo image.</summary>
+    private async void OnSetRadioLogoClick(object? sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.HasOpenFile)
+        {
+            return;
+        }
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose the station logo",
+            AllowMultiple = false,
+            FileTypeFilter = new List<FilePickerFileType>
+            {
+                new("Images") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif" } },
+                FilePickerFileTypes.All,
+            },
+        });
+
+        var path = files.FirstOrDefault()?.TryGetLocalPath();
+        if (path is not null)
+        {
+            ViewModel.SetRadioLogo(path);
+        }
+    }
+
     private async void OnConvertFormatClick(object? sender, RoutedEventArgs e)
     {
         if (!ViewModel.HasOpenFile)

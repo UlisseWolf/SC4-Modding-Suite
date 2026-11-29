@@ -1,4 +1,5 @@
 using csDBPF;
+using SC4ModdingSuite.Models;
 
 namespace SC4ModdingSuite.ViewModels;
 
@@ -80,7 +81,9 @@ public sealed class EntryItemViewModel : ViewModelBase
         // marker. An earlier version of this app incorrectly force-labeled it "Unknown".
         var detail = tgi.GetEntryDetail();
         var general = tgi.GetEntryType();
-        EntryType = string.IsNullOrEmpty(detail) ? general : $"{general} / {detail}";
+        EntryType = RadioStationPack.TryGetTypeName(tgi.TypeID) is { } radioType
+            ? radioType
+            : string.IsNullOrEmpty(detail) ? general : $"{general} / {detail}";
 
         SizeBytes = Entry.GetSize();
         IsCompressed = Entry.IsCompressed;

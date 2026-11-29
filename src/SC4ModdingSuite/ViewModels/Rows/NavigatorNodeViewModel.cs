@@ -22,7 +22,7 @@ namespace SC4ModdingSuite.ViewModels;
 /// </summary>
 public sealed class NavigatorNodeViewModel : ViewModelBase
 {
-    private static readonly string[] Sc4Extensions = { ".dat", ".sc4lot", ".sc4desc", ".sc4model" };
+    private static readonly string[] Sc4Extensions = { ".dat", ".sc4lot", ".sc4desc", ".sc4model", ".sc4radio" };
 
     private bool _childrenLoaded;
     private bool _isExpanded;

@@ -51,6 +51,8 @@ shell_merge = "MERGE DATs..."
 shell_merge_tooltip = "Merge several .dat files into a new file, or into the active tab"
 shell_directory_sync = "DIRECTORY SYNC..."
 shell_directory_sync_tooltip = "Inspect the active tab's Directory (DIR) subfile against its actual entries and jump to a selected one"
+shell_radio_pack = "RADIO PACK..."
+shell_radio_pack_tooltip = "Pack a radio station folder (MP3 files, DJ/Jingle/Commercials subfolders, logo) into one .sc4radio file for SC4Radio-Station"
 shell_close_tab_tooltip = "Close this tab"
 
 # NOTE: no "toolbar_property_db" key here on purpose - the old standalone "PROPERTY

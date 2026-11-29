@@ -24,7 +24,7 @@ public partial class MergeDialog : Window
 
     private static readonly FilePickerFileType Sc4PackageFileType = new("File SC4 (DBPF)")
     {
-        Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model" },
+        Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model", "*.sc4radio" },
     };
 
     private async void OnAddFilesClick(object? sender, RoutedEventArgs e)

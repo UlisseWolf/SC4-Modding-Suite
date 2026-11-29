@@ -1,10 +1,14 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using SC4ModdingSuite.Models;
 using SC4ModdingSuite.ViewModels;
 
 namespace SC4ModdingSuite.Views;
@@ -76,7 +80,7 @@ public partial class MainWindow : Window
 
     private static readonly FilePickerFileType Sc4PackageFileType = new("File SC4 (DBPF)")
     {
-        Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model" },
+        Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model", "*.sc4radio" },
     };
 
     private void OnNewClick(object? sender, RoutedEventArgs e) => ViewModel.NewDocument();
@@ -145,6 +149,53 @@ public partial class MainWindow : Window
         await dialog.ShowDialog(this);
     }
 
+    /// <summary>
+    /// "RADIO PACK...": packs an SC4Radio-Station station folder into one .sc4radio file
+    /// (same layout as the DLL's own make_station_dat.py) and opens it in a new tab.
+    /// </summary>
+    private async void OnRadioPackClick(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose the radio station folder (MP3 files, optional DJ/Jingle/Commercials subfolders and logo)",
+            AllowMultiple = false,
+        });
+
+        var folder = folders.FirstOrDefault()?.TryGetLocalPath();
+        if (folder is null)
+        {
+            return;
+        }
+
+        var station = new DirectoryInfo(folder).Name;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save the station pack as (put it in Plugins\\085-radio-stations\\" + station + "\\, without the loose MP3 files)",
+            SuggestedFileName = station + RadioStationPack.Extension,
+            DefaultExtension = RadioStationPack.Extension,
+            FileTypeChoices = new List<FilePickerFileType> { new("SC4Radio station pack") { Patterns = new[] { "*.sc4radio" } } },
+        });
+
+        var path = file?.TryGetLocalPath();
+        if (path is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await Task.Run(() => RadioStationPack.CreateFromFolder(folder, path, bytes => RadioLogo.Normalize(bytes).Bytes));
+            var document = ViewModel.OpenDocument(result.Path);
+            var counts = string.Join(", ", result.Counts.Select(c => $"{c.Value} {c.Key}"));
+            document.SetStatusMessage($"Station pack created: {counts}{(result.Logo is null ? ", no logo" : ", logo " + result.Logo)}, {result.Size / 1048576.0:0.0} MB."
+                                      + (result.Warnings.Count > 0 ? " " + string.Join(" ", result.Warnings) : string.Empty));
+        }
+        catch (Exception ex)
+        {
+            ViewModel.SelectedDocument?.SetStatusMessage($"Could not create the station pack: {ex.Message}");
+        }
+    }
+
     private async void OnDirectorySyncClick(object? sender, RoutedEventArgs e)
     {
         var document = ViewModel.SelectedDocument;
@@ -177,7 +228,8 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Save SC4 (DBPF) file as",
-            SuggestedFileName = "new_package.dat",
+            SuggestedFileName = document.Service.CurrentPath is { } currentPath ? Path.GetFileName(currentPath)
+                : document.IsRadioPack ? "New Station" + RadioStationPack.Extension : "new_package.dat",
             FileTypeChoices = new List<FilePickerFileType> { Sc4PackageFileType, FilePickerFileTypes.All },
         });
 
