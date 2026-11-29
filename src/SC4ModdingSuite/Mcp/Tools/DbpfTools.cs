@@ -197,7 +197,7 @@ internal static class DbpfTools
             "Packs an SC4Radio-Station radio station folder into one .sc4radio file: the MP3 files directly inside (music), those in its DJ, Jingle and Commercials subfolders, and its logo (logo.png or the first image). Same layout as the DLL's make_station_dat.py.",
             ToolHelpers.Schema(
                 ("folder", "string", "Absolute path to the station folder (its name is the station name).", true),
-                ("outputPath", "string", "Absolute path of the .sc4radio file to write (default: <folder>/../dist/085-radio-stations/<Station>/<Station>.sc4radio, ready to zip).", false),
+                ("outputPath", "string", "Absolute path of the .sc4radio file to write (default: <folder>/../dist/<Station>/<Station>.sc4radio, ready to zip).", false),
                 ("overwrite", "boolean", "Replace an existing file at outputPath (default false).", false)),
             CreateRadioPack));
     }
@@ -305,7 +305,7 @@ internal static class DbpfTools
             ["logo"] = result.Logo,
             ["sizeBytes"] = result.Size,
             ["warnings"] = new JsonArray(result.Warnings.Select(w => (JsonNode?)w).ToArray()),
-            ["note"] = "Put the pack in Plugins\\085-radio-stations\\" + station + "\\ and remove the loose MP3 files there, or the songs play twice.",
+            ["note"] = "Install the pack in its own folder below Plugins (e.g. Plugins\\075-my-plugins\\" + station + "\\), or ship it with sc4pac. SC4Radio-Station 1.3.0+ finds it there.",
         };
     }
 

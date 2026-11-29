@@ -182,7 +182,7 @@ and logo.
 - **RADIO PACK...** (main toolbar) packs a station folder into a `.sc4radio` file: the MP3
   files directly in the folder are the music, those in its `DJ`, `Jingle` and `Commercials`
   subfolders the clips, plus `logo.png` (or the first image). Same layout as the DLL's own
-  `make_station_dat.py`; the pack opens in a new tab.
+  `make_station_dat.py`; the pack opens in a new tab. Install it in its own folder below Plugins.
 - **Logo size:** SET LOGO... and RADIO PACK... resize the logo to a **256 × 256 PNG**
   (sharp in the DLL's 96 × 96 frame, small in the pack). A non-square image is scaled to fit
   and centred on a transparent square, never cropped or stretched; a logo that is already a
@@ -198,10 +198,11 @@ and logo.
   drops lines of deleted entries. Selecting the song list reports any problem that would
   stop the DLL from playing part of the pack.
 - **A station from scratch:** NEW, then ADD MP3... for the music (and the DJ, jingles and
-  commercials), SET LOGO..., and SAVE AS `<Station>.sc4radio` into
-  `Plugins\085-radio-stations\<Station>\`.
+  commercials), SET LOGO..., and SAVE AS `<Station>.sc4radio` into its own folder below Plugins, for example
+  `Plugins\075-my-plugins\<Station>\` (SC4Radio-Station 1.3.0 finds packs anywhere below Plugins, including
+  sc4pac package folders).
 - The pack stores the **station name** (the folder name, or the file name for a pack built from NEW; editable as
-  text). SC4Radio-Station 1.3.0 uses it for stations installed by sc4pac, whose folder has another name.
+  text): the station keeps it wherever the pack is installed.
 - Pack audio is always saved uncompressed, because the DLL plays it straight from the file.
 - Export names songs after their file name (`.mp3`) and the logo after its format.
 

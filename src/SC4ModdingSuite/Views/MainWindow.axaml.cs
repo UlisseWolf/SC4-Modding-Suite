@@ -170,7 +170,7 @@ public partial class MainWindow : Window
         var station = new DirectoryInfo(folder).Name;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save the station pack as (put it in Plugins\\085-radio-stations\\" + station + "\\, without the loose MP3 files)",
+            Title = "Save the station pack as (install it in its own folder below Plugins, e.g. Plugins\\075-my-plugins\\" + station + "\\)",
             SuggestedFileName = station + RadioStationPack.Extension,
             DefaultExtension = RadioStationPack.Extension,
             FileTypeChoices = new List<FilePickerFileType> { new("SC4Radio station pack") { Patterns = new[] { "*.sc4radio" } } },
