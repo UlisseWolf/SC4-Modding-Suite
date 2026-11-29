@@ -215,7 +215,7 @@
                     <Button Content="ADD MP3..." Click="OnAddRadioMp3Click" Margin="0,0,6,4"
                             ToolTip.Tip="Add MP3 files to the station pack, uncompressed, with the next free instances and their song list lines" />
                     <Button Content="SET LOGO..." Click="OnSetRadioLogoClick" Margin="0,0,6,4"
-                            ToolTip.Tip="Set the station logo (PNG, JPEG, BMP or GIF; square, 256 x 256 or larger, looks best)" />
+                            ToolTip.Tip="Set the station logo from a PNG, JPEG, BMP or GIF image: it is resized to a 256 x 256 PNG, centred on a transparent square if it is not square" />
                     <Button Content="CLEAN SONG LIST" Command="{Binding CleanRadioSongListCommand}" Margin="0,0,0,4"
                             ToolTip.Tip="Remove song list lines whose audio entry was deleted, and report audio entries with no line" />
                 </StackPanel>

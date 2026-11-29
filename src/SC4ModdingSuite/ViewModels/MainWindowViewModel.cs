@@ -1864,13 +1864,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var bytes = File.ReadAllBytes(path);
-            var format = RadioStationPack.ImageExtension(bytes);
-            if (format is null)
+            var original = File.ReadAllBytes(path);
+            if (RadioStationPack.ImageExtension(original) is null)
             {
                 StatusMessage = $"{Path.GetFileName(path)} is not a PNG, JPEG, BMP or GIF image.";
                 return;
             }
+
+            var logo = RadioLogo.Normalize(original);
+            var bytes = logo.Bytes;
 
             var existing = _service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeLogo && e.TGI.GroupID == RadioStationPack.Group);
             if (existing is null)
@@ -1900,7 +1902,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 SelectedEntry = logoVm;
             }
 
-            StatusMessage = $"Station logo set from {Path.GetFileName(path)} ({format.TrimStart('.').ToUpperInvariant()}, {bytes.Length:N0} bytes) - remember to save the package. A square image looks best: the game shows it at 96 x 96.";
+            StatusMessage = logo.Resized
+                ? $"Station logo set from {Path.GetFileName(path)}: resized from {logo.OriginalWidth} x {logo.OriginalHeight} to {RadioLogo.Size} x {RadioLogo.Size} PNG ({bytes.Length:N0} bytes) - remember to save the package."
+                : $"Station logo set from {Path.GetFileName(path)} ({RadioLogo.Size} x {RadioLogo.Size} PNG, {bytes.Length:N0} bytes) - remember to save the package.";
         }
         catch (Exception ex)
         {

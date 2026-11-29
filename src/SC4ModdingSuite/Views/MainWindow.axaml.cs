@@ -184,7 +184,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var result = await Task.Run(() => RadioStationPack.CreateFromFolder(folder, path));
+            var result = await Task.Run(() => RadioStationPack.CreateFromFolder(folder, path, bytes => RadioLogo.Normalize(bytes).Bytes));
             var document = ViewModel.OpenDocument(result.Path);
             var counts = string.Join(", ", result.Counts.Select(c => $"{c.Value} {c.Key}"));
             document.SetStatusMessage($"Station pack created: {counts}{(result.Logo is null ? ", no logo" : ", logo " + result.Logo)}, {result.Size / 1048576.0:0.0} MB."

@@ -288,7 +288,7 @@ internal static class DbpfTools
             throw new InvalidOperationException($"{outputPath} already exists: pass overwrite=true to replace it.");
         }
 
-        var result = RadioStationPack.CreateFromFolder(folder, outputPath);
+        var result = RadioStationPack.CreateFromFolder(folder, outputPath, bytes => RadioLogo.Normalize(bytes).Bytes);
         var counts = new JsonObject();
         foreach (var (label, count) in result.Counts)
         {

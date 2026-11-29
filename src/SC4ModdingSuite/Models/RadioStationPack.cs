@@ -413,9 +413,10 @@ public static class RadioStationPack
     /// <summary>
     /// Packs a station folder: the MP3 files directly inside (music), those in its DJ,
     /// Jingle and Commercials subfolders, and its logo (logo.png, or the first image).
-    /// Files are taken in natural name order; instances start at 1.
+    /// Files are taken in natural name order; instances start at 1. <paramref name="prepareLogo"/>
+    /// can convert the logo bytes (the app passes <see cref="RadioLogo"/> to resize it).
     /// </summary>
-    public static CreateResult CreateFromFolder(string folder, string outputPath)
+    public static CreateResult CreateFromFolder(string folder, string outputPath, Func<byte[], byte[]>? prepareLogo = null)
     {
         if (!Directory.Exists(folder))
         {
@@ -458,7 +459,8 @@ public static class RadioStationPack
         var logo = FindLogo(folder);
         if (logo is not null)
         {
-            entries.Add((TypeLogo, 0, File.ReadAllBytes(logo)));
+            var logoBytes = File.ReadAllBytes(logo);
+            entries.Add((TypeLogo, 0, prepareLogo is null ? logoBytes : prepareLogo(logoBytes)));
         }
 
         WritePack(outputPath, entries);

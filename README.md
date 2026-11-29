@@ -181,8 +181,12 @@ and logo.
 
 - **RADIO PACK...** (main toolbar) packs a station folder into a `.sc4radio` file: the MP3
   files directly in the folder are the music, those in its `DJ`, `Jingle` and `Commercials`
-  subfolders the clips, plus `logo.png` (or the first image). The file is identical to the
-  one the DLL's own `make_station_dat.py` writes, and opens in a new tab.
+  subfolders the clips, plus `logo.png` (or the first image). Same layout as the DLL's own
+  `make_station_dat.py`; the pack opens in a new tab.
+- **Logo size:** SET LOGO... and RADIO PACK... resize the logo to a **256 × 256 PNG**
+  (sharp in the DLL's 96 × 96 frame, small in the pack). A non-square image is scaled to fit
+  and centred on a transparent square, never cropped or stretched; a logo that is already a
+  256 × 256 PNG is kept as it is.
 - Entries are named in the list (*SC4Radio Song*, *DJ*, *Jingle*, *Commercial*, *Song list*,
   *Logo*). Selecting a song shows its file name, ID3 title, artist, album and track, length
   and bitrate, and **PLAY / STOP** plays it (Windows built-in MCI, `afplay` on macOS,
