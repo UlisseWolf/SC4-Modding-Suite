@@ -14,7 +14,8 @@
 
 SC4 Modding Suite opens `.dat`, `.sc4lot`, `.sc4desc`, `.sc4model` and `.sc4radio` files and lets you
 browse every entry, edit Exemplar properties, preview and edit 3D models, work with
-localization and legacy UI resources, and batch-process whole plugin libraries. It brings the
+localization and legacy UI resources, build radio stations for SC4Radio-Station, and
+batch-process whole plugin libraries. It brings the
 workflows of classic SC4 tools (Ilive Reader, SC4 Model Tweaker, the T21 Editor, Poedit-style
 translation) into one dense, keyboard-friendly application, and also ships a built-in
 [Model Context Protocol](https://modelcontextprotocol.io) server so AI assistants can read
@@ -63,6 +64,10 @@ and write packages.
 - **RHD → LHD conversion** for 20-view S3D sets and T21 exemplars, and **Reorient** for
   rotation-slot reassignment.
 - **Analysis mode** for searching and auditing entire Plugins folders.
+- **Radio Station editor** for [SC4Radio-Station](https://github.com/UlisseWolf/SC4Radio-Station)
+  `.sc4radio` packs: build a station from a folder or from scratch, add songs, DJ
+  announcements, jingles and commercials, set the logo and station name, listen to the songs
+  and check the pack.
 - **Built-in MCP server** exposing the same logic to AI assistants over local HTTP.
 - **Ten themes, nine languages**, all defined in plain TOML.
 
