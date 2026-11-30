@@ -150,10 +150,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// "RADIO PACK...": packs an SC4Radio-Station station folder into one .sc4radio file
-    /// (same layout as the DLL's own make_station_dat.py) and opens it in a new tab.
+    /// "NEW FROM FOLDER..." (Radio Station editor): packs an SC4Radio-Station station
+    /// folder into one .sc4radio file (same layout as the DLL's own make_station_dat.py)
+    /// and opens it in a new tab, in the Radio Station editor.
     /// </summary>
-    private async void OnRadioPackClick(object? sender, RoutedEventArgs e)
+    public async Task CreateRadioPackFromFolderAsync()
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
@@ -186,6 +187,7 @@ public partial class MainWindow : Window
         {
             var result = await Task.Run(() => RadioStationPack.CreateFromFolder(folder, path, bytes => RadioLogo.Normalize(bytes).Bytes));
             var document = ViewModel.OpenDocument(result.Path);
+            document.IsRadioEditorMode = true;
             var counts = string.Join(", ", result.Counts.Select(c => $"{c.Value} {c.Key}"));
             document.SetStatusMessage($"Station pack created: {counts}{(result.Logo is null ? ", no logo" : ", logo " + result.Logo)}, {result.Size / 1048576.0:0.0} MB."
                                       + (result.Warnings.Count > 0 ? " " + string.Join(" ", result.Warnings) : string.Empty));

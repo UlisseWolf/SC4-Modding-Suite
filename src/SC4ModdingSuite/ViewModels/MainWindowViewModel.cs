@@ -54,6 +54,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         PlayWavCommand = new RelayCommand(_ => PlayWav(), _ => HasAudioPlayback);
         StopWavCommand = new RelayCommand(_ => StopAudio(), _ => HasAudioPlayback);
         CleanRadioSongListCommand = new RelayCommand(_ => CleanRadioSongList(), _ => IsRadioPack);
+        ApplyRadioStationNameCommand = new RelayCommand(_ => ApplyRadioStationName());
+        CheckRadioPackCommand = new RelayCommand(_ => CheckRadioPack());
 
         LaunchPimXCommand = new RelayCommand(_ => LaunchTool(AppOptions.PimXPath, "SC4 PIM-X"));
         LaunchDataNodeCommand = new RelayCommand(_ => LaunchTool(AppOptions.DataNodePath, "SC4 DataNode"));
@@ -246,7 +248,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private const uint LuaTypeId = 0xCA63E2A3;
     private const uint T21GroupId = 0x89AC5643;
 
-    private enum EditorMode { None, Sc4, S3D, Lua, Ui, T21, Analysis }
+    private enum EditorMode { None, Sc4, S3D, Lua, Ui, T21, Radio, Analysis }
 
     private EditorMode _editorMode;
 
@@ -269,6 +271,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsLuaEditorMode));
         OnPropertyChanged(nameof(IsUiEditorMode));
         OnPropertyChanged(nameof(IsT21EditorMode));
+        OnPropertyChanged(nameof(IsRadioEditorMode));
         OnPropertyChanged(nameof(IsAnalysisMode));
         OnPropertyChanged(nameof(ShowMainEditorPanel));
         OnPropertyChanged(nameof(ShowExemplarPropertiesPanel));
@@ -305,6 +308,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         get => _editorMode == EditorMode.T21;
         set { if (value) SetEditorMode(EditorMode.T21); }
+    }
+
+    /// <summary>
+    /// "Radio Station" mode: the entry list shows only the SC4Radio-Station station pack
+    /// entries (songs, DJ, jingles, commercials, song list, logo, station name), with the
+    /// usual preview panel (PLAY/STOP for songs, image viewer for the logo) and the RADIO
+    /// STATION toolbar that groups every station pack command.
+    /// </summary>
+    public bool IsRadioEditorMode
+    {
+        get => _editorMode == EditorMode.Radio;
+        set { if (value) SetEditorMode(EditorMode.Radio); }
     }
 
     /// <summary>
@@ -508,6 +523,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (IsS3DEditorMode)
         {
             return tgi.TypeID == S3DTypeId;
+        }
+
+        if (IsRadioEditorMode)
+        {
+            return RadioStationPack.IsPackType(tgi.TypeID);
         }
 
         if (IsLuaEditorMode)
@@ -1827,29 +1847,82 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public RelayCommand CleanRadioSongListCommand { get; }
 
-    private int _radioAddKindIndex;
+    public RelayCommand ApplyRadioStationNameCommand { get; }
+    public RelayCommand CheckRadioPackCommand { get; }
 
-    /// <summary>Kind of the MP3 files "ADD MP3..." adds: 0 music, 1 DJ, 2 jingle, 3 commercial.</summary>
-    public int RadioAddKindIndex
+    private string _radioStationName = string.Empty;
+
+    /// <summary>Station name stored in the pack (0x5AD10CA7), edited in the RADIO STATION toolbar.</summary>
+    public string RadioStationName
     {
-        get => _radioAddKindIndex;
-        set => SetField(ref _radioAddKindIndex, Math.Clamp(value, 0, 3));
+        get => _radioStationName;
+        set => SetField(ref _radioStationName, value ?? string.Empty);
     }
 
-    public RadioStationPack.Kind RadioAddKind => (RadioStationPack.Kind)RadioAddKindIndex;
+    // Path of the last package switched to the Radio Station editor automatically when opened.
+    private string? _radioAutoModePath;
 
     private void UpdateIsRadioPack()
     {
         IsRadioPack = RadioStationPack.IsPackPath(_service.CurrentPath)
                       || _service.Entries.Any(e => RadioStationPack.IsPackType(e.TGI.TypeID));
-        OnPropertyChanged(nameof(ShowRadioPackTools));
+
+        var nameEntry = _service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeStationName);
+        RadioStationName = nameEntry is null
+            ? string.Empty
+            : Encoding.UTF8.GetString(RawEntryBytes.GetDecompressed(nameEntry) ?? Array.Empty<byte>()).TrimStart('\uFEFF').Trim();
+
+        // A .sc4radio file opens in the Radio Station editor (once per file, so the user can switch away).
+        var path = _service.CurrentPath;
+        if (RadioStationPack.IsPackPath(path) && !string.Equals(path, _radioAutoModePath, StringComparison.OrdinalIgnoreCase) && IsSc4EditorMode)
+        {
+            _radioAutoModePath = path;
+            IsRadioEditorMode = true;
+        }
     }
 
-    /// <summary>
-    /// RADIO PACK tools are shown for a station pack and for an empty package, so a whole
-    /// station can be built from NEW: add the MP3 files, set the logo, save as .sc4radio.
-    /// </summary>
-    public bool ShowRadioPackTools => _service.HasOpenFile && (IsRadioPack || _service.Entries.Count == 0);
+    /// <summary>"APPLY" next to the station name: writes the name entry (created if missing).</summary>
+    private void ApplyRadioStationName()
+    {
+        var name = RadioStationName.Trim();
+        if (!_service.HasOpenFile || name.Length == 0)
+        {
+            StatusMessage = "Type a station name first.";
+            return;
+        }
+
+        try
+        {
+            var bytes = Encoding.UTF8.GetBytes(name);
+            var existing = _service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeStationName);
+            if (existing is null)
+            {
+                _service.AddNewEntry(TgiFactory.Exact(RadioStationPack.TypeStationName, RadioStationPack.Group, 0), bytes, compress: false);
+            }
+            else
+            {
+                _service.ReplaceEntryBytes(existing, bytes);
+            }
+
+            ReloadEntries();
+            StatusMessage = $"Station name set to '{name}' - remember to save the package.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error setting the station name: {ex.Message}";
+        }
+    }
+
+    /// <summary>"CHECK PACK": reports what would stop SC4Radio-Station from playing part of the pack.</summary>
+    private void CheckRadioPack()
+    {
+        var problems = RadioPackProblems();
+        var counts = string.Join(", ", RadioStationPack.Kinds.Select(k =>
+            $"{_service.Entries.Count(e => e.TGI.TypeID == k.Type)} {k.Label}"));
+        StatusMessage = problems.Count == 0
+            ? $"Station pack OK: {counts}."
+            : $"Station pack ({counts}): {problems.Count} problem(s) - {string.Join(" ", problems)}";
+    }
 
     /// <summary>
     /// "SET LOGO..." (RADIO PACK toolbar): stores the image as the pack's logo

@@ -51,6 +51,7 @@
                 <RadioButton Content="LUA Editor" GroupName="editorMode" IsChecked="{Binding IsLuaEditorMode}" Margin="0,0,8,4" />
                 <RadioButton Content="UI Editor" GroupName="editorMode" IsChecked="{Binding IsUiEditorMode}" Margin="0,0,8,4" />
                 <RadioButton Content="T21 Editor" GroupName="editorMode" IsChecked="{Binding IsT21EditorMode}" Margin="0,0,8,4" />
+                <RadioButton Content="Radio Station" GroupName="editorMode" IsChecked="{Binding IsRadioEditorMode}" Margin="0,0,8,4" />
                 <RadioButton Content="Analysis" GroupName="editorMode" IsChecked="{Binding IsAnalysisMode}" Margin="0,0,0,4" />
             </WrapPanel>
         </Border>
@@ -202,24 +203,49 @@
                         ToolTip.Tip="Build an SC4PLUGINDESC XML descriptor from an Exemplar's properties (Ilive Reader's DlgXmlGen)" />
                 <Button Content="RECORDER..." Click="OnRecorderClick" Margin="0,0,0,4"
                         ToolTip.Tip="Entries added/changed this session (Ilive Reader's Patch Manager) - export just those as a patch .dat" />
-                <!-- SC4Radio-Station station pack (.sc4radio) tools, only for a station pack. -->
-                <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowRadioPackTools}" Margin="12,0,0,0">
-                    <TextBlock Text="RADIO PACK:" VerticalAlignment="Center" FontSize="11" Classes="status" Margin="0,0,8,4" />
-                    <ComboBox SelectedIndex="{Binding RadioAddKindIndex}" MinWidth="130" Margin="0,0,6,4"
-                              ToolTip.Tip="What the MP3 files you add are: music, DJ announcements, jingles or commercials">
-                        <ComboBoxItem Content="Music" />
-                        <ComboBoxItem Content="DJ" />
-                        <ComboBoxItem Content="Jingle" />
-                        <ComboBoxItem Content="Commercial" />
-                    </ComboBox>
-                    <Button Content="ADD MP3..." Click="OnAddRadioMp3Click" Margin="0,0,6,4"
-                            ToolTip.Tip="Add MP3 files to the station pack, uncompressed, with the next free instances and their song list lines" />
-                    <Button Content="SET LOGO..." Click="OnSetRadioLogoClick" Margin="0,0,6,4"
-                            ToolTip.Tip="Set the station logo from a PNG, JPEG, BMP or GIF image: it is resized to a 256 x 256 PNG, centred on a transparent square if it is not square" />
-                    <Button Content="CLEAN SONG LIST" Command="{Binding CleanRadioSongListCommand}" Margin="0,0,0,4"
-                            ToolTip.Tip="Remove song list lines whose audio entry was deleted, and report audio entries with no line" />
-                </StackPanel>
             </WrapPanel>
+        </Border>
+
+        <!-- Radio Station editor toolbar (SC4Radio-Station .sc4radio station packs): only shown
+             while "Radio Station" mode is selected above (see IsRadioEditorMode). Every
+             station pack command lives here; the entry list shows only pack entries, and the
+             usual preview panel plays songs (PLAY/STOP) and shows the logo. -->
+        <Border Grid.Row="4" BorderThickness="1" Margin="6,6,6,0" Padding="8,6"
+                IsVisible="{Binding IsRadioEditorMode}">
+            <StackPanel>
+                <WrapPanel>
+                    <TextBlock Text="RADIO STATION:" FontWeight="Bold" FontSize="11" Classes="status" VerticalAlignment="Center" Margin="0,0,8,4" />
+                    <Button Content="NEW FROM FOLDER..." Click="OnNewRadioPackFromFolderClick" Margin="0,0,12,4"
+                            ToolTip.Tip="Pack a station folder (MP3 files, DJ/Jingle/Commercials subfolders, logo) into a new .sc4radio file and open it" />
+                    <Button Content="ADD SONGS..." Click="OnAddRadioAudioClick" Tag="Music" Margin="0,0,6,4"
+                            IsEnabled="{Binding HasOpenFile}"
+                            ToolTip.Tip="Add MP3 files as music, with the next free instances and their song list lines" />
+                    <Button Content="ADD DJ..." Click="OnAddRadioAudioClick" Tag="DJ" Margin="0,0,6,4"
+                            IsEnabled="{Binding HasOpenFile}"
+                            ToolTip.Tip="Add MP3 files as DJ announcements" />
+                    <Button Content="ADD JINGLES..." Click="OnAddRadioAudioClick" Tag="Jingle" Margin="0,0,6,4"
+                            IsEnabled="{Binding HasOpenFile}"
+                            ToolTip.Tip="Add MP3 files as jingles" />
+                    <Button Content="ADD COMMERCIALS..." Click="OnAddRadioAudioClick" Tag="Commercial" Margin="0,0,12,4"
+                            IsEnabled="{Binding HasOpenFile}"
+                            ToolTip.Tip="Add MP3 files as commercials (each station plays only its own)" />
+                    <Button Content="SET LOGO..." Click="OnSetRadioLogoClick" Margin="0,0,6,4"
+                            IsEnabled="{Binding HasOpenFile}"
+                            ToolTip.Tip="Set the station logo from a PNG, JPEG, BMP or GIF image: it is resized to a 256 x 256 PNG, centred on a transparent square if it is not square" />
+                    <Button Content="CLEAN SONG LIST" Command="{Binding CleanRadioSongListCommand}" Margin="0,0,6,4"
+                            ToolTip.Tip="Remove song list lines whose audio entry was deleted, and report audio entries with no line" />
+                    <Button Content="CHECK PACK" Command="{Binding CheckRadioPackCommand}" Margin="0,0,0,4"
+                            ToolTip.Tip="Count the songs and clips and report anything that would stop SC4Radio-Station from playing part of the pack" />
+                </WrapPanel>
+                <WrapPanel>
+                    <TextBlock Text="STATION NAME:" FontSize="11" Classes="status" VerticalAlignment="Center" Margin="0,0,8,4" />
+                    <TextBox Text="{Binding RadioStationName}" MinWidth="260" Margin="0,0,6,4"
+                             IsEnabled="{Binding HasOpenFile}"
+                             ToolTip.Tip="The name SC4Radio-Station shows for this station, wherever the pack is installed" />
+                    <Button Content="APPLY" Command="{Binding ApplyRadioStationNameCommand}" Margin="0,0,0,4"
+                            IsEnabled="{Binding HasOpenFile}" />
+                </WrapPanel>
+            </StackPanel>
         </Border>
 
         <!-- Main content: entry list | TGI editor + details/preview | properties -->
