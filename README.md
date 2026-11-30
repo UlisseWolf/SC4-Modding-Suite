@@ -14,7 +14,8 @@
 
 SC4 Modding Suite opens `.dat`, `.sc4lot`, `.sc4desc`, `.sc4model` and `.sc4radio` files and lets you
 browse every entry, edit Exemplar properties, preview and edit 3D models, work with
-localization and legacy UI resources, and batch-process whole plugin libraries. It brings the
+localization and legacy UI resources, build radio stations for SC4Radio-Station, and
+batch-process whole plugin libraries. It brings the
 workflows of classic SC4 tools (Ilive Reader, SC4 Model Tweaker, the T21 Editor, Poedit-style
 translation) into one dense, keyboard-friendly application, and also ships a built-in
 [Model Context Protocol](https://modelcontextprotocol.io) server so AI assistants can read
@@ -63,6 +64,10 @@ and write packages.
 - **RHD → LHD conversion** for 20-view S3D sets and T21 exemplars, and **Reorient** for
   rotation-slot reassignment.
 - **Analysis mode** for searching and auditing entire Plugins folders.
+- **Radio Station editor** for [SC4Radio-Station](https://github.com/UlisseWolf/SC4Radio-Station)
+  `.sc4radio` packs: build a station from a folder or from scratch, add songs, DJ
+  announcements, jingles and commercials, set the logo and station name, listen to the songs
+  and check the pack.
 - **Built-in MCP server** exposing the same logic to AI assistants over local HTTP.
 - **Ten themes, nine languages**, all defined in plain TOML.
 
@@ -176,30 +181,32 @@ selection, and WAV entries can be played back on every platform.
 ### Radio station packs (.sc4radio)
 
 Station packs of the [SC4Radio-Station](https://github.com/UlisseWolf/SC4Radio-Station) DLL
-keep a whole radio station in one DBPF file: songs, DJ announcements, jingles, commercials
-and logo.
+keep a whole radio station in one DBPF file: songs, DJ announcements, jingles, commercials,
+logo and station name. Every station pack command is in the **Radio Station** editor (EDITOR
+row); a `.sc4radio` file opens there directly.
 
-- **RADIO PACK...** (main toolbar) packs a station folder into a `.sc4radio` file: the MP3
-  files directly in the folder are the music, those in its `DJ`, `Jingle` and `Commercials`
-  subfolders the clips, plus `logo.png` (or the first image). Same layout as the DLL's own
-  `make_station_dat.py`; the pack opens in a new tab.
-- **Logo size:** SET LOGO... and RADIO PACK... resize the logo to a **256 × 256 PNG**
-  (sharp in the DLL's 96 × 96 frame, small in the pack). A non-square image is scaled to fit
-  and centred on a transparent square, never cropped or stretched; a logo that is already a
-  256 × 256 PNG is kept as it is.
-- Entries are named in the list (*SC4Radio Song*, *DJ*, *Jingle*, *Commercial*, *Song list*,
-  *Logo*). Selecting a song shows its file name, ID3 title, artist, album and track, length
-  and bitrate, and **PLAY / STOP** plays it (Windows built-in MCI, `afplay` on macOS,
-  `ffplay`/`mpg123`/`mpv`/`vlc` on Linux). The logo opens in the image viewer, and the song
-  list is editable text.
-- **RADIO PACK** tools (SC4 TOOLS row, shown for a station pack and for an empty package):
-  **ADD MP3...** adds files as music, DJ, jingle or commercial with the next free instances
-  and their song list lines; **SET LOGO...** sets or replaces the logo; **CLEAN SONG LIST**
-  drops lines of deleted entries. Selecting the song list reports any problem that would
-  stop the DLL from playing part of the pack.
-- **A station from scratch:** NEW, then ADD MP3... for the music (and the DJ, jingles and
-  commercials), SET LOGO..., and SAVE AS `<Station>.sc4radio` into
-  `Plugins\085-radio-stations\<Station>\`.
+- The entry list shows only the pack entries (*SC4Radio Song*, *DJ*, *Jingle*, *Commercial*,
+  *Song list*, *Logo*, *Station name*). Selecting a song shows its file name, ID3 title,
+  artist, album and track, length and bitrate, and **PLAY / STOP** plays it (Windows built-in
+  MCI, `afplay` on macOS, `ffplay`/`mpg123`/`mpv`/`vlc` on Linux). The logo opens in the image
+  viewer; the song list is editable text.
+- **RADIO STATION** toolbar:
+  - **NEW FROM FOLDER...** packs a station folder into a `.sc4radio` file and opens it: the
+    MP3 files directly in the folder are the music, those in its `DJ`, `Jingle` and
+    `Commercials` subfolders the clips, plus `logo.png` (or the first image). Same layout as
+    the DLL's own `make_station_dat.py`.
+  - **ADD SONGS...**, **ADD DJ...**, **ADD JINGLES...**, **ADD COMMERCIALS...** add MP3 files of
+    that kind with the next free instances and their song list lines.
+  - **SET LOGO...** sets or replaces the logo, resized to a **256 × 256 PNG** (scaled to fit and
+    centred on a transparent square, never cropped or stretched; a 256 × 256 PNG is kept as it
+    is).
+  - **CLEAN SONG LIST** drops lines of deleted entries; **CHECK PACK** counts songs and clips and
+    reports anything that would stop the DLL from playing part of the pack.
+  - **STATION NAME** + **APPLY**: the name the DLL shows, wherever the pack is installed.
+- **A station from scratch:** NEW, Radio Station editor, ADD SONGS... (and the clips), SET
+  LOGO..., STATION NAME, then SAVE AS `<Station>.sc4radio` into its own folder in
+  `Plugins\160-radio-stations\<Station>\` (the only folder SC4Radio-Station 1.3.0 reads,
+  besides sc4pac packages in `150-mods`).
 - Pack audio is always saved uncompressed, because the DLL plays it straight from the file.
 - Export names songs after their file name (`.mp3`) and the logo after its format.
 
@@ -209,6 +216,7 @@ and logo.
 | `0x5AD10CA4` / `0x5AD10CA5` / `0x5AD10CA6` | DJ / jingle / commercial (MP3) |
 | `0x5AD10CA1` | Song list: UTF-8 lines `<instance hex><TAB><file name>` |
 | `0x5AD10CA2` | Logo (PNG, JPEG, BMP or GIF) |
+| `0x5AD10CA7` | Station name, UTF-8 (SC4Radio-Station 1.3.0+ names stations installed by sc4pac after it) |
 
 All entries use Group ID `0x5AD10CA3`; audio instances are unique across the four kinds.
 

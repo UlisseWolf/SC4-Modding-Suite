@@ -197,7 +197,7 @@ internal static class DbpfTools
             "Packs an SC4Radio-Station radio station folder into one .sc4radio file: the MP3 files directly inside (music), those in its DJ, Jingle and Commercials subfolders, and its logo (logo.png or the first image). Same layout as the DLL's make_station_dat.py.",
             ToolHelpers.Schema(
                 ("folder", "string", "Absolute path to the station folder (its name is the station name).", true),
-                ("outputPath", "string", "Absolute path of the .sc4radio file to write (default: <folder>/../dist/085-radio-stations/<Station>/<Station>.sc4radio, ready to zip).", false),
+                ("outputPath", "string", "Absolute path of the .sc4radio file to write (default: <folder>/../dist/<Station>/<Station>.sc4radio, ready to zip).", false),
                 ("overwrite", "boolean", "Replace an existing file at outputPath (default false).", false)),
             CreateRadioPack));
     }
@@ -209,6 +209,8 @@ internal static class DbpfTools
         var songListEntry = service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeSongList && e.TGI.GroupID == RadioStationPack.Group);
         var songList = songListEntry is null ? null : RawEntryBytes.GetDecompressed(songListEntry);
         var names = RadioStationPack.ParseSongList(songList);
+        var nameEntry = service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeStationName && e.TGI.GroupID == RadioStationPack.Group);
+        var stationName = nameEntry is null ? null : System.Text.Encoding.UTF8.GetString(RawEntryBytes.GetDecompressed(nameEntry) ?? Array.Empty<byte>()).Trim();
 
         var audio = new JsonArray();
         string? logo = null;
@@ -261,7 +263,8 @@ internal static class DbpfTools
         return new JsonObject
         {
             ["path"] = path,
-            ["station"] = Path.GetFileNameWithoutExtension(path),
+            ["station"] = stationName ?? Path.GetFileNameWithoutExtension(path),
+            ["stationNameStored"] = stationName is not null,
             ["counts"] = new JsonObject
             {
                 ["songs"] = audio.Count(a => a?["kind"]?.GetValue<string>() == "Music"),
@@ -302,7 +305,7 @@ internal static class DbpfTools
             ["logo"] = result.Logo,
             ["sizeBytes"] = result.Size,
             ["warnings"] = new JsonArray(result.Warnings.Select(w => (JsonNode?)w).ToArray()),
-            ["note"] = "Put the pack in Plugins\\085-radio-stations\\" + station + "\\ and remove the loose MP3 files there, or the songs play twice.",
+            ["note"] = "Install the pack in its own folder of Plugins\\160-radio-stations\\" + station + "\\ (the only folder SC4Radio-Station 1.3.0 reads), or ship it with sc4pac (subfolder 160-radio-stations).",
         };
     }
 

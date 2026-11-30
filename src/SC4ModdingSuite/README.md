@@ -277,7 +277,7 @@ rather than silently overwriting. Duplicate TGIs within one call's `entries` are
 `create_radio_pack` packs an SC4Radio-Station station folder (MP3 files, `DJ`/`Jingle`/`Commercials`
 subfolders, logo) into a `.sc4radio` file, with the same layout as the DLL's `make_station_dat.py`
 (the logo is resized to a 256 × 256 PNG).
-Its `outputPath` is optional (default `<folder>/../dist/085-radio-stations/<Station>/<Station>.sc4radio`)
+Its `outputPath` is optional (default `<folder>/../dist/<Station>/<Station>.sc4radio`)
 and it takes `overwrite` but not `merge`. Backed by `RadioStationPack.CreateFromFolder`.
 
 `propertyRegistryPath` (optional, on the Exemplar/Cohort/`explain_entry` tools): a

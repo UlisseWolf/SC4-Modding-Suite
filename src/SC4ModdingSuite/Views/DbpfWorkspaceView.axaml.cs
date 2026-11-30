@@ -630,17 +630,22 @@ public partial class DbpfWorkspaceView : UserControl
             : $"Reindex: removed {removed} stray Directory entry(ies) - Save/Save As will rebuild it fresh.");
     }
 
-    /// <summary>"ADD MP3..." (RADIO PACK): adds MP3 files to the open SC4Radio-Station station pack as the kind chosen next to the button.</summary>
-    private async void OnAddRadioMp3Click(object? sender, RoutedEventArgs e)
+    /// <summary>
+    /// "ADD SONGS..." / "ADD DJ..." / "ADD JINGLES..." / "ADD COMMERCIALS..." (RADIO STATION
+    /// toolbar): the button's Tag names the kind. Adds MP3 files to the open station pack.
+    /// </summary>
+    private async void OnAddRadioAudioClick(object? sender, RoutedEventArgs e)
     {
-        if (!ViewModel.HasOpenFile)
+        if (!ViewModel.HasOpenFile || sender is not Button { Tag: string tag }
+            || !Enum.TryParse<RadioStationPack.Kind>(tag, out var kind))
         {
             return;
         }
 
+        var label = RadioStationPack.Kinds.First(k => k.Kind == kind).Label;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = $"Add MP3 files to the station pack ({ViewModel.RadioAddKind})",
+            Title = $"Add MP3 files to the station pack as {label}",
             AllowMultiple = true,
             FileTypeFilter = new List<FilePickerFileType> { new("MP3") { Patterns = new[] { "*.mp3" } }, FilePickerFileTypes.All },
         });
@@ -648,10 +653,19 @@ public partial class DbpfWorkspaceView : UserControl
         var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>()
             .OrderBy(p => System.IO.Path.GetFileName(p), RadioStationPack.NaturalComparer.Instance)
             .ToList();
-        ViewModel.AddRadioAudioFiles(ViewModel.RadioAddKind, paths);
+        ViewModel.AddRadioAudioFiles(kind, paths);
     }
 
-    /// <summary>"SET LOGO..." (RADIO PACK): sets the station pack's logo image.</summary>
+    /// <summary>"NEW FROM FOLDER..." (RADIO STATION toolbar): handled by the main window, which opens the new pack in a tab.</summary>
+    private async void OnNewRadioPackFromFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is MainWindow window)
+        {
+            await window.CreateRadioPackFromFolderAsync();
+        }
+    }
+
+    /// <summary>"SET LOGO..." (RADIO STATION toolbar): sets the station pack's logo image.</summary>
     private async void OnSetRadioLogoClick(object? sender, RoutedEventArgs e)
     {
         if (!ViewModel.HasOpenFile)
