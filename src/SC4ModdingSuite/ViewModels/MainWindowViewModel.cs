@@ -1877,7 +1877,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             var existing = _service.Entries.FirstOrDefault(e => e.TGI.TypeID == RadioStationPack.TypeLogo && e.TGI.GroupID == RadioStationPack.Group);
             if (existing is null)
             {
-                _service.AddNewEntry(new TGI(RadioStationPack.TypeLogo, RadioStationPack.Group, 0), bytes, compress: false);
+                _service.AddNewEntry(TgiFactory.Exact(RadioStationPack.TypeLogo, RadioStationPack.Group, 0), bytes, compress: false);
             }
             else
             {
@@ -2059,7 +2059,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         var name = _service.CurrentPath is { } path ? Path.GetFileNameWithoutExtension(path) : "New Station";
-        _service.AddNewEntry(new TGI(RadioStationPack.TypeStationName, RadioStationPack.Group, 0), Encoding.UTF8.GetBytes(name), compress: false);
+        _service.AddNewEntry(TgiFactory.Exact(RadioStationPack.TypeStationName, RadioStationPack.Group, 0), Encoding.UTF8.GetBytes(name), compress: false);
     }
 
     private void WriteRadioSongList(IEnumerable<KeyValuePair<uint, string>> names)
@@ -2068,7 +2068,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var existing = RadioSongListEntry();
         if (existing is null)
         {
-            _service.AddNewEntry(new TGI(RadioStationPack.TypeSongList, RadioStationPack.Group, 0), bytes, compress: false);
+            _service.AddNewEntry(TgiFactory.Exact(RadioStationPack.TypeSongList, RadioStationPack.Group, 0), bytes, compress: false);
             return;
         }
 
