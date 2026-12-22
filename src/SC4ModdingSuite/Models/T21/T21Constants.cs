@@ -58,7 +58,7 @@ public static class T21Constants
     /// </summary>
     public const uint ObjectsBase = 0x88EDC900;
 
-    /// <summary>Last ID of that run (LotConfigPropertyLotObject in new_properties.xml: 0x88EDC900 to 0x88EDCDFF).</summary>
+    /// <summary>Last ID of that run (tropod_Properties.xml in NAMTeam/New_Properties.xml: 0x88EDC900 to 0x88EDCDFF).</summary>
     public const uint ObjectsLast = 0x88EDCDFF;
 
     public static bool IsObjectId(uint id) => id is >= ObjectsBase and <= ObjectsLast;
