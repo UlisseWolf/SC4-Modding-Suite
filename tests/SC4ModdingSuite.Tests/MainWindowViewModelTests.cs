@@ -148,6 +148,28 @@ public sealed class MainWindowViewModelTests
         Assert.False(viewModel.IsLtextEntrySelected || viewModel.ShowLtextEditor);
         Assert.Empty(viewModel.LtextEditText);
         Assert.Contains("ERROR", viewModel.SimplePreviewLabel);
+
+        // Work on every text stops and names the entry, instead of leaving it out.
+        const string name = "2026960B-00000007-00000008";
+        viewModel.SaveLtextForLanguageCommand.Execute(null);
+        Assert.Contains(name, viewModel.StatusMessage);
+        Assert.False(viewModel.CanOpenLtextTranslationGrid());
+        viewModel.ExportLtextPoedit(folder.File("a.po"));
+        Assert.StartsWith("Error", viewModel.StatusMessage);
+        Assert.False(File.Exists(folder.File("a.po")));
+    }
+
+    [Fact]
+    public void Reorient_leaves_the_directory_alone()
+    {
+        using var folder = new TempFolder();
+        var viewModel = Open(folder, (View(0), ModelAt(0), true), (View(1), ModelAt(1), true));
+        Assert.Equal(3, viewModel.Service.Entries.Count);
+        var dialog = new S3DReorientDialogViewModel(viewModel, viewModel.Service.Entries);
+        dialog.ReorientCommand.Execute(null);
+        Assert.StartsWith("Reassigned content across 2", dialog.StatusMessage);
+        Assert.Equal(1, XOf(viewModel, View(0)));
+        Assert.Equal(0, XOf(viewModel, View(1)));
     }
 
     [Fact]

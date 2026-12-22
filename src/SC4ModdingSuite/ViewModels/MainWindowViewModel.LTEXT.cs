@@ -205,6 +205,7 @@ public sealed partial class MainWindowViewModel
 
         try
         {
+            EntryTypeClassifier.ThrowIfAnyIsDamaged(_service.Entries);
             if (IsLtextEntrySelected && SelectedEntry is not null)
             {
                 _service.UpsertLtextEntry(SelectedEntry.Entry.TGI, LtextEditText);
@@ -283,6 +284,7 @@ public sealed partial class MainWindowViewModel
     {
         try
         {
+            EntryTypeClassifier.ThrowIfAnyIsDamaged(_service.Entries);
             var poEntries = new List<PoEntry>();
 
             foreach (var vm in Entries)
@@ -393,6 +395,24 @@ public sealed partial class MainWindowViewModel
     // currently present, side by side, so comparing/editing several languages of the same
     // string at once doesn't mean hopping between individual entries in the main list.
     // ---------------------------------------------------------------
+
+    /// <summary>
+    /// Whether the translation grid can be opened. A damaged entry would be missing from it, and
+    /// the language of the others is worked out from the whole family.
+    /// </summary>
+    public bool CanOpenLtextTranslationGrid()
+    {
+        try
+        {
+            EntryTypeClassifier.ThrowIfAnyIsDamaged(_service.Entries);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not open the translations: {ex.Message}";
+            return false;
+        }
+    }
 
     /// <summary>
     /// Groups every LTEXT-family entry in the package into rows (by Instance ID) and cells
