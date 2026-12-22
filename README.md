@@ -290,7 +290,9 @@ Keep the repository in its own dedicated folder: SDK-style projects glob every f
 them, so cloning straight into a huge directory (such as your Desktop) can make restore and
 build appear to hang.
 
-Continuous integration builds on Windows, macOS and Ubuntu 26.04. Pushing a `vMAJOR.MINOR.PATCH` tag
+Run the tests with `dotnet test SC4ModdingSuite.slnx -c Release`.
+
+Continuous integration builds and tests on Windows, macOS and Ubuntu 26.04. Pushing a `vMAJOR.MINOR.PATCH` tag
 publishes a stable release with self-contained archives for each platform; every push to
 `master` refreshes a `latest` pre-release.
 
@@ -313,6 +315,7 @@ src/SC4ModdingSuite/
 ├── Mcp/                    MCP server (JSON-RPC over HTTP) and tools
 ├── Themes/, Localization/  TOML themes and language files
 └── Libs/csDBPF.dll         Vendored third-party dependency
+tests/SC4ModdingSuite.Tests/  Automated tests (xUnit)
 ```
 
 ## Third-party components

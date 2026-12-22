@@ -26,8 +26,8 @@ public static class HlsCodec
             return false;
         }
 
-        var header = BitConverter.ToUInt32(input, 0);
-        var count = BitConverter.ToUInt32(input, 4);
+        var header = LittleEndian.ToUInt32(input, 0);
+        var count = LittleEndian.ToUInt32(input, 4);
 
         // Defensive: a corrupt/truncated file could claim a count that doesn't fit -
         // Ilive Reader's own C++ has no such guard and would simply read past the buffer,
@@ -38,7 +38,7 @@ public static class HlsCodec
         var instances = new uint[actualCount];
         for (var i = 0; i < actualCount; i++)
         {
-            instances[i] = BitConverter.ToUInt32(input, 8 + i * 4);
+            instances[i] = LittleEndian.ToUInt32(input, 8 + i * 4);
         }
 
         data = new HlsData(header, instances);

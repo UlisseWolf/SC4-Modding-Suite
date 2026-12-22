@@ -66,8 +66,7 @@ public sealed class PropertySourceService
 
     public PropertySourceService()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        RootFolder = Path.Combine(appData, "SC4ModdingSuite", "PropertyDefinitions");
+        RootFolder = Path.Combine(AppDataFolder.Root, "PropertyDefinitions");
 
         Directory.CreateDirectory(Path.Combine(RootFolder, "NAMTeam"));
         Directory.CreateDirectory(Path.Combine(RootFolder, "UlisseWolf"));

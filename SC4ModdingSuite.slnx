@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/SC4ModdingSuite/SC4ModdingSuite.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SC4ModdingSuite.Tests/SC4ModdingSuite.Tests.csproj" />
+  </Folder>
 </Solution>

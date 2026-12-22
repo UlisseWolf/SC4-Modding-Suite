@@ -98,7 +98,7 @@ public static class TkdCodec
         {
             // *(DWORD*)(header+4) = csTdk.GetLength() + 8;  (little-endian, matching x86)
             var sizeField = contentBytes.Length + 8;
-            BitConverter.GetBytes(sizeField).CopyTo(header, 4);
+            LittleEndian.GetBytes(sizeField).CopyTo(header, 4);
         }
 
         var totalSize = contentBytes.Length + data.HeaderSize + 4;

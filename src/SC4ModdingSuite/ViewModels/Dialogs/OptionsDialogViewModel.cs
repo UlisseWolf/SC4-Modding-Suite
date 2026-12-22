@@ -11,7 +11,7 @@ namespace SC4ModdingSuite.ViewModels;
 /// <see cref="Models.ProtectedFileNames"/> regardless of what's configured here), paths to
 /// four external SC4 modding tools, and the property-database/language/theme settings.
 /// Theme and language changes apply immediately (live preview); path fields are only
-/// written back to <see cref="AppOptions"/> when "Salva" is pressed.
+/// written back to <see cref="AppOptions"/> when SAVE is pressed.
 /// </summary>
 public sealed class OptionsDialogViewModel : ViewModelBase
 {
@@ -158,7 +158,7 @@ public sealed class OptionsDialogViewModel : ViewModelBase
             {
                 _themeService.Apply(value.Key);
                 _options.Theme = value.Key;
-                _optionsService.Save(_options);
+                SaveChoice();
             }
         }
     }
@@ -173,7 +173,7 @@ public sealed class OptionsDialogViewModel : ViewModelBase
             {
                 _localizationService.SetLanguage(value.Code);
                 _options.Language = value.Code;
-                _optionsService.Save(_options);
+                SaveChoice();
             }
         }
     }
@@ -185,11 +185,11 @@ public sealed class OptionsDialogViewModel : ViewModelBase
 
     // --- Temp file cleanup (Ilive Reader's DlgOption::OnBnClickedclean) ---
 
-    private string _cleanTempFilesStatus = string.Empty;
-    public string CleanTempFilesStatus
+    private string _statusMessage = string.Empty;
+    public string StatusMessage
     {
-        get => _cleanTempFilesStatus;
-        private set => SetField(ref _cleanTempFilesStatus, value);
+        get => _statusMessage;
+        private set => SetField(ref _statusMessage, value);
     }
 
     public RelayCommand CleanTempFilesCommand { get; }
@@ -197,9 +197,18 @@ public sealed class OptionsDialogViewModel : ViewModelBase
     private void CleanTempFiles()
     {
         var (count, bytes) = TempFileCleaner.Clean();
-        CleanTempFilesStatus = count == 0
+        StatusMessage = count == 0
             ? "No leftover temporary files found."
             : $"Deleted {count} temporary file(s) ({bytes / 1024.0:N1} KB).";
+    }
+
+    /// <summary>Theme and language apply at once, so they are also saved at once.</summary>
+    private void SaveChoice()
+    {
+        if (_optionsService.Save(_options) is { } problem)
+        {
+            StatusMessage = $"This choice could not be saved: {problem}";
+        }
     }
 
     private void Save()
@@ -222,7 +231,12 @@ public sealed class OptionsDialogViewModel : ViewModelBase
         _options.LlmBaseUrl = string.IsNullOrWhiteSpace(LlmBaseUrl) ? "https://api.openai.com/v1" : LlmBaseUrl.Trim();
         _options.LlmModel = LlmModel.Trim();
 
-        _optionsService.Save(_options);
+        if (_optionsService.Save(_options) is { } problem)
+        {
+            StatusMessage = $"The options could not be saved: {problem}";
+            return;
+        }
+
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 

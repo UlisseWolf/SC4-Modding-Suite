@@ -26,18 +26,18 @@ public static class LdCodec
             return false;
         }
 
-        var version = BitConverter.ToUInt32(input, 0);
-        var compatibility = BitConverter.ToUInt32(input, 4);
-        var wealth = BitConverter.ToUInt32(input, 8);
-        var subtype = BitConverter.ToUInt32(input, 12);
-        var type = BitConverter.ToUInt32(input, 16);
-        var stageLot = BitConverter.ToUInt32(input, 20);
-        var newLot = BitConverter.ToUInt16(input, 24);
-        var lotWidth = BitConverter.ToUInt16(input, 26);
-        var lotDepth = BitConverter.ToUInt16(input, 28);
-        var numberProp = BitConverter.ToUInt16(input, 30);
-        var pluginsCount = BitConverter.ToUInt32(input, 32);
-        var nameLength = BitConverter.ToUInt32(input, 36);
+        var version = LittleEndian.ToUInt32(input, 0);
+        var compatibility = LittleEndian.ToUInt32(input, 4);
+        var wealth = LittleEndian.ToUInt32(input, 8);
+        var subtype = LittleEndian.ToUInt32(input, 12);
+        var type = LittleEndian.ToUInt32(input, 16);
+        var stageLot = LittleEndian.ToUInt32(input, 20);
+        var newLot = LittleEndian.ToUInt16(input, 24);
+        var lotWidth = LittleEndian.ToUInt16(input, 26);
+        var lotDepth = LittleEndian.ToUInt16(input, 28);
+        var numberProp = LittleEndian.ToUInt16(input, 30);
+        var pluginsCount = LittleEndian.ToUInt32(input, 32);
+        var nameLength = LittleEndian.ToUInt32(input, 36);
 
         if (nameLength > 255 || input.Length < 40 + nameLength)
         {
@@ -55,7 +55,7 @@ public static class LdCodec
                 break;
             }
 
-            var itemLength = BitConverter.ToUInt32(input, offset);
+            var itemLength = LittleEndian.ToUInt32(input, offset);
             offset += 4;
             if (itemLength > 255 || offset + itemLength > input.Length)
             {
@@ -98,24 +98,24 @@ public static class LdCodec
         }
 
         var result = new byte[totalSize];
-        BitConverter.GetBytes(data.Version).CopyTo(result, 0);
-        BitConverter.GetBytes(data.Compatibility).CopyTo(result, 4);
-        BitConverter.GetBytes(data.Wealth).CopyTo(result, 8);
-        BitConverter.GetBytes(data.Subtype).CopyTo(result, 12);
-        BitConverter.GetBytes(data.Type).CopyTo(result, 16);
-        BitConverter.GetBytes(data.StageLot).CopyTo(result, 20);
-        BitConverter.GetBytes(data.NewLot).CopyTo(result, 24);
-        BitConverter.GetBytes(data.LotWidth).CopyTo(result, 26);
-        BitConverter.GetBytes(data.LotDepth).CopyTo(result, 28);
-        BitConverter.GetBytes(data.NumberProp).CopyTo(result, 30);
-        BitConverter.GetBytes((uint)pluginBytesList.Count).CopyTo(result, 32);
-        BitConverter.GetBytes((uint)nameBytes.Length).CopyTo(result, 36);
+        LittleEndian.GetBytes(data.Version).CopyTo(result, 0);
+        LittleEndian.GetBytes(data.Compatibility).CopyTo(result, 4);
+        LittleEndian.GetBytes(data.Wealth).CopyTo(result, 8);
+        LittleEndian.GetBytes(data.Subtype).CopyTo(result, 12);
+        LittleEndian.GetBytes(data.Type).CopyTo(result, 16);
+        LittleEndian.GetBytes(data.StageLot).CopyTo(result, 20);
+        LittleEndian.GetBytes(data.NewLot).CopyTo(result, 24);
+        LittleEndian.GetBytes(data.LotWidth).CopyTo(result, 26);
+        LittleEndian.GetBytes(data.LotDepth).CopyTo(result, 28);
+        LittleEndian.GetBytes(data.NumberProp).CopyTo(result, 30);
+        LittleEndian.GetBytes((uint)pluginBytesList.Count).CopyTo(result, 32);
+        LittleEndian.GetBytes((uint)nameBytes.Length).CopyTo(result, 36);
         nameBytes.CopyTo(result, 40);
 
         var offset = 40 + nameBytes.Length;
         foreach (var bytes in pluginBytesList)
         {
-            BitConverter.GetBytes((uint)bytes.Length).CopyTo(result, offset);
+            LittleEndian.GetBytes((uint)bytes.Length).CopyTo(result, offset);
             offset += 4;
             bytes.CopyTo(result, offset);
             offset += bytes.Length;

@@ -33,3 +33,6 @@ jobs:
 
       - name: Build
         run: dotnet build SC4ModdingSuite.slnx -c Release --no-restore
+
+      - name: Test
+        run: dotnet test SC4ModdingSuite.slnx -c Release --no-build

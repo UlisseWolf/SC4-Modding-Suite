@@ -23,6 +23,7 @@ Work from the repository root. Paths such as `Models/` below are relative to
 
       dotnet restore SC4ModdingSuite.slnx
       dotnet build SC4ModdingSuite.slnx -c Release --no-restore
+      dotnet test SC4ModdingSuite.slnx -c Release --no-build
       dotnet run --project src/SC4ModdingSuite
 
 - `Libs/csDBPF.dll` is committed on purpose: upstream publishes no package or binary.
@@ -49,7 +50,7 @@ Work from the repository root. Paths such as `Models/` below are relative to
    `Models/`, in classes that do not use Avalonia; ViewModels and MCP tools stay thin and
    call the same code.
 5. **Tests first (mandatory for logic).** Write the test before the code (red, green,
-   refactor). See section 5 for where tests go: the repository has no test project yet.
+   refactor). They go in `tests/SC4ModdingSuite.Tests` (section 5).
 6. **Round-trip check** for anything that reads or writes a format (section 4.3).
 7. **Build** the Release configuration. A change that does not build, or that adds
    warnings, is not finished.
@@ -74,8 +75,8 @@ Work from the repository root. Paths such as `Models/` below are relative to
 - **Keep the protection of the game's own files.** `SimCity_1.dat` to `SimCity_5.dat` and
   `SimCityLocale.dat` open normally but are never saved in place
   (`Models/Dbpf/ProtectedFileNames.cs`). Do not weaken this check or add a save path that
-  goes around it. Every method that
-  writes a package calls `ProtectedFileNames.ThrowIfReplacing` first.
+  goes around it. Every method that writes a package calls
+  `ProtectedFileNames.ThrowIfReplacing` first.
 - **Write packages only through `DbpfWriter`** (normally via `DbpfService`), which writes
   a temporary file first and then replaces the target. The one
   exception is `RadioStationPack.WritePack`, which creates new radio packs the same way.
@@ -93,11 +94,13 @@ header comment explains the defect.
 | Do not call | Use instead |
 |---|---|
 | `DBPFFile.Save()` / `SaveAs()` | `DbpfWriter.WritePackage` |
-| `DBPFFile.RemoveEntry()`, `UpdateEntry()`, `AddOrUpdateEntry()` | `DbpfFileFixes` |
+| `new DBPFFile(path)` (asks for write access, gives a random Group or Instance to entries where it is zero, and hides reading errors) | `DbpfFileReader.Open` |
+| `DBPFFile.GetEntry()`, `RemoveEntry()`, `UpdateEntry()`, `AddOrUpdateEntry()` | `DbpfFileFixes` |
 | `DBPFEntryEXMP.Encode()` | `ExemplarEncodeWorkaround.Encode` |
 | `DBPFEntryEXMP.ParentCohort` (never read from the file) | `ExemplarBinaryParser` |
 | `DBPFPropertyString.GetData(int)` | `GetTypedData()` |
-| `new TGI(type, group, instance)` when Group or Instance may be zero (zero becomes random) | `TgiFactory.Exact` |
+| `new TGI(type, group, instance)` (a zero Group or Instance becomes random) | `TgiFactory.Exact` |
+| `TGI.Matches()` (a zero matches anything, and every UI entry has Type 0) | `IsExactly()` |
 
 - **Do not replace or modify `Libs/csDBPF.dll`** unless the change is about updating it.
 - **A new defect is worked around in one place**, in its own class under `Models/`, with a
@@ -186,7 +189,7 @@ The PR reports what was compared and the result (for example: "3 packages, 1,240
   otherwise the game does not load it in its place.
 - **Changing an entry never changes its TGI** as a side effect.
 - **Every Type, Group and property ID in the code is a named constant** with a comment
-  saying what it is.
+  saying what it is. Entry types are in `EntryTypeIds.cs`.
 - **LTEXT languages:** the language is an offset added to the Group; the Instance stays
   the same. This is computed only in `LtextTgiLanguage`, with the table in `LtextLanguage.cs`.
 - **Radio packs are a contract** with the
@@ -195,19 +198,17 @@ The PR reports what was compared and the result (for example: "3 packages, 1,240
 
 ## 5. Tests
 
-There is no test project yet, and CI only builds.
+The tests are in `tests/SC4ModdingSuite.Tests` (xUnit); CI runs them on Windows, macOS and
+Ubuntu.
 
-<!-- DECIDE (owner): approve a test project (e.g. tests/SC4ModdingSuite.Tests), its framework (xUnit, NUnit or MSTest,
-all new NuGet dependencies) and a `dotnet test` step in ci.yml. Then rewrite this section to make it mandatory. -->
-
-- **Until the owner has decided**, do not add a test project, a framework or a CI step by
-  yourself. Write the tests in a small console project **outside the repository** that
-  references `SC4ModdingSuite.csproj`, run them, and put in the PR their code (or the part
-  that matters) and their output.
-- **Once a test project exists**, every change to `Models/` or `Mcp/` adds its tests there
-  in the same PR, and they are green in CI.
+- **Every change to `Models/` or `Mcp/` adds its tests there in the same PR**, and they are
+  green in CI. View models are tested too, when they can be created without the application's
+  services (see `MergeDialogTests.cs`).
 - A bug fix starts with a test that fails because of the bug.
-- Tests need no game, no network and no files outside the repository.
+- Tests need no game, no network and no files outside the repository: they build their own
+  small packages (`TestPackages.cs`) in a temporary folder.
+- A rewrite that must not change behaviour is also compared with the old code on many
+  generated inputs, damaged ones included. The PR reports how many, and the differences.
 
 ## 6. Code style
 
@@ -216,12 +217,15 @@ Follow what the repository already does:
 - **Where things go:** logic and file formats in `Models/<area>/`, view models in
   `ViewModels/`, windows and controls in `Views/`, MCP tools in `Mcp/Tools/`. Namespaces
   do not follow subfolders: everything under `Models/` is `SC4ModdingSuite.Models`, and
-  likewise for `ViewModels` and `Views`.
+  likewise for `ViewModels` and `Views`. Three classes in `Models/` do use Avalonia or a view
+  model (`ImageConversion`, `ThemeService`, `UiElementIndexService`): do not add others.
 - **MVVM without a toolkit:** use `ViewModelBase` and `RelayCommand`. Code-behind only
   holds what belongs to the window (file pickers, focus, drag and drop).
-- **`MainWindowViewModel.cs` is already far too long.** Put a new feature in its own class
-  or, if it needs the view model's state, in its own partial file (as
-  `MainWindowViewModel.T21.cs`). Do not split the existing code unless asked.
+- **`MainWindowViewModel` has one file per editor or panel** (`MainWindowViewModel.S3D.cs`,
+  `MainWindowViewModel.Radio.cs`…). A new feature gets its own class or, if it needs the view
+  model's state, its own partial file; `MainWindowViewModel.cs` only holds what they share.
+- **A command with a condition must say when to check it again**: call
+  `RaiseCanExecuteChanged()` wherever the condition can change, or its button stays disabled.
 - **A header comment on every class that handles a format or works around a defect**:
   what it does, its source, and why it is done this way. Write it for a modder who has
   never seen the format.
@@ -229,8 +233,9 @@ Follow what the repository already does:
   constants. If the meaning of a field is unknown, say so in a comment.
 - **Comments explain why**, not what the next line does. **Small functions:** if one needs
   scrolling to be understood, split it.
-- **Binary data is little-endian and explicit** (`BinaryPrimitives`), with lengths checked
-  before reading. A damaged file gives a clear message, never a crash.
+- **Binary data is little-endian and explicit** (`LittleEndian` or `BinaryPrimitives`, never
+  `BitConverter`), with lengths checked before reading. A damaged file gives a clear message,
+  never a crash.
 - **Numbers in files use `CultureInfo.InvariantCulture`**: many users have a decimal comma.
 - **Errors reach the user.** Do not swallow an exception silently on a path that reads or
   writes the user's data: report it in the status message, or in the MCP tool's error.
@@ -313,6 +318,7 @@ Versions come from the release tag: there is no version number to change in the 
 | `README.md` | features, build, repository layout |
 | `src/SC4ModdingSuite/README.md` | project structure, MCP server and tools, csDBPF defects, how properties are read |
 | Header comments in `Models/` | the layout of each format, its source, the reason for each workaround |
+| `tests/SC4ModdingSuite.Tests/` | what must keep working, with small packages built in code |
 | `Models/Dbpf/KnownFormats.cs` | formats that are recognised, and those with no known specification |
 | `Native/lua50/LUA_SOURCE_NOTES.md` | the Lua library: origin, what is left out, how it is built |
 | Comments in `SC4ModdingSuite.csproj` | why each dependency is pinned, how the native library is copied |

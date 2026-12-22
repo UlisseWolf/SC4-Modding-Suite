@@ -30,7 +30,7 @@ public partial class ConvertFormatDialog : Window
             SuggestedFileName = "converted" + ViewModel.SelectedExtension,
             FileTypeChoices = new List<FilePickerFileType>
             {
-                new("File SC4 (DBPF)") { Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model" } },
+                FilePickerTypes.Plugins,
                 FilePickerFileTypes.All,
             },
         });

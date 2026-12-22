@@ -31,10 +31,9 @@ namespace SC4ModdingSuite.Models;
 /// </summary>
 public static class EntryTypeClassifier
 {
-    private const uint LtextWavXaTypeId = 0x2026960B;
 
     /// <summary>True if this entry's Type ID is the one shared between WAV/LTEXT/XA.</summary>
-    public static bool IsLtextWavXaType(TGI tgi) => tgi.TypeID == LtextWavXaTypeId;
+    public static bool IsLtextWavXaType(TGI tgi) => tgi.TypeID == EntryTypeIds.LtextWavXaLev;
 
     /// <summary>True if <paramref name="data"/> starts with the RIFF container magic every WAV file has.</summary>
     public static bool LooksLikeRiffWav(byte[]? data) =>

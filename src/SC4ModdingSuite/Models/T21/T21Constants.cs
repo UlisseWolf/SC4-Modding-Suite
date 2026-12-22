@@ -16,6 +16,16 @@ public static class T21Constants
     /// <summary>ExemplarType (0x21 = "Network Lot Configurations Prop&amp;Flora" for a well-formed T21).</summary>
     public const uint ExemplarTypeProp = 0x00000010;
 
+    /// <summary>The Exemplar Type value of every T21.</summary>
+    public const long T21ExemplarType = 0x21;
+
+    /// <summary>
+    /// Jondor's own heuristic for "this T21 only cancels/overrides the tile's default config
+    /// and carries no lot config of its own": fewer properties than this in total
+    /// (Type/Name/IID/Version + at least one of everything else would be well over it).
+    /// </summary>
+    public const int FewestPropertiesWithLotConfig = 13;
+
     /// <summary>ExemplarName (string).</summary>
     public const uint ExemplarName = 0x00000020;
 

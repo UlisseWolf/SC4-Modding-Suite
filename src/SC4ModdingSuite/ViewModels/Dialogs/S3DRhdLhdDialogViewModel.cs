@@ -18,12 +18,14 @@ public sealed class S3DRhdLhdDialogViewModel : ViewModelBase
 {
     private readonly MainWindowViewModel _document;
     private readonly IReadOnlyList<DBPFEntry> _entries;
+    private readonly RepeatableEntryEdit _edit;
 
     public S3DRhdLhdDialogViewModel(MainWindowViewModel document, IReadOnlyList<DBPFEntry> entries)
     {
         _document = document;
         _entries = entries;
-        var eligible = _entries.Count(IsEligible);
+        _edit = new RepeatableEntryEdit(document.Service, entries.Where(IsEligible));
+        var eligible = _edit.Originals.Count;
         _statusMessage = $"{eligible} of {_entries.Count} selected entr(y/ies) are S3D views that can be converted.";
         if (eligible % 20 != 0)
         {
@@ -35,7 +37,7 @@ public sealed class S3DRhdLhdDialogViewModel : ViewModelBase
     }
 
     private static bool IsEligible(DBPFEntry e) =>
-        e.TGI.TypeID == 0x5AD0E817 && S3DRhdLhdConverter.RotationSlot(e.TGI.InstanceID) is not null;
+        e.TGI.TypeID == EntryTypeIds.S3D && S3DRhdLhdConverter.RotationSlot(e.TGI.InstanceID) is not null;
 
     private string _offsetXText = "0";
     public string OffsetXText { get => _offsetXText; set => SetField(ref _offsetXText, value); }
@@ -62,8 +64,11 @@ public sealed class S3DRhdLhdDialogViewModel : ViewModelBase
 
         var converted = 0;
         var failed = 0;
-        foreach (var entry in _entries.Where(IsEligible).ToList())
+        for (var i = 0; i < _edit.Originals.Count; i++)
         {
+            // Always from the original model, so pressing CONVERT again with another offset
+            // corrects the first result instead of converting it a second time.
+            var entry = _edit.Originals[i];
             try
             {
                 var bytes = RawEntryBytes.GetDecompressed(entry);
@@ -77,15 +82,7 @@ public sealed class S3DRhdLhdDialogViewModel : ViewModelBase
                 var slot = S3DRhdLhdConverter.RotationSlot(entry.TGI.InstanceID)!.Value;
                 S3DRhdLhdConverter.Convert(model, dx, dz, slot, RenameRhdToLhd);
 
-                var newEntry = _document.Service.ReplaceEntryBytes(entry, S3DWriter.Encode(model));
-                try
-                {
-                    _document.Service.SetEntryCompression(newEntry, false);
-                }
-                catch
-                {
-                    // Not fatal - the converted bytes are already stored correctly.
-                }
+                _edit.ReplaceBytes(i, S3DWriter.Encode(model));
 
                 converted++;
             }

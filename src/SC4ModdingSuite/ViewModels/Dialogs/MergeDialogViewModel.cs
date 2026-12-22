@@ -160,9 +160,7 @@ public sealed class MergeDialogViewModel : ViewModelBase
             foreach (var entry in file.ListOfEntries)
             {
                 var tgi = entry.TGI;
-                if (tgi.TypeID == DbpfWriter.DirectoryTgi.TypeID
-                    && tgi.GroupID == DbpfWriter.DirectoryTgi.GroupID
-                    && tgi.InstanceID == DbpfWriter.DirectoryTgi.InstanceID)
+                if (tgi.IsExactly(DbpfWriter.DirectoryTgi))
                 {
                     continue;
                 }

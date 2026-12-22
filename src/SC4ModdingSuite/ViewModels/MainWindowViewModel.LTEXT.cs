@@ -172,7 +172,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void UpsertEntryViewModel(DBPFEntry entry)
     {
-        var index = Entries.ToList().FindIndex(vm => vm.Entry.TGI.Matches(entry.TGI));
+        var index = Entries.ToList().FindIndex(vm => vm.Entry.TGI.IsExactly(entry.TGI));
         if (index < 0)
         {
             Entries.Add(new EntryItemViewModel(entry));
@@ -216,7 +216,7 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// "SALVA TUTTO IL FILE PER LINGUA" / "SAVE ALL FILE FOR LANGUAGE": clones every LTEXT
+    /// "SAVE ALL FILE FOR LANGUAGE": clones every LTEXT
     /// entry currently in the package to <see cref="LtextTargetLanguage"/>'s TGI (see
     /// <see cref="LtextTgiLanguage.TgiForLanguage"/>, treating each entry's own TGI as
     /// already sitting at <see cref="LtextSourceLanguage"/>'s offset) - creating a new
@@ -241,44 +241,7 @@ public sealed partial class MainWindowViewModel
                 SelectedEntry.Refresh();
             }
 
-            var created = 0;
-            var updated = 0;
-
-            foreach (var vm in Entries.ToList())
-            {
-                if (!IsLtextFamilyEntry(vm) || vm.Entry.TGI.TypeID != DBPFTGI.LTEXT.TypeID)
-                {
-                    continue;
-                }
-
-                var text = GetLtextText(vm.Entry);
-                if (text is null)
-                {
-                    continue;
-                }
-
-                var targetTgi = LtextTgiLanguage.TgiForLanguage(vm.Entry.TGI, LtextSourceLanguage, LtextTargetLanguage);
-                if (targetTgi.Matches(vm.Entry.TGI))
-                {
-                    // Source and target language resolve to the same TGI (e.g. both left
-                    // at "Default") - nothing to clone, this *is* that language's entry.
-                    continue;
-                }
-
-                var existedBefore = _service.TryGetEntry(targetTgi) is not null;
-                var newEntry = _service.UpsertLtextEntry(targetTgi, text);
-                UpsertEntryViewModel(newEntry);
-
-                if (existedBefore)
-                {
-                    updated++;
-                }
-                else
-                {
-                    created++;
-                }
-            }
-
+            var (created, updated) = CopyLtextToTargetLanguage();
             RefreshDisplayedEntries();
             _service.Save();
             StatusMessage =
@@ -289,6 +252,53 @@ public sealed partial class MainWindowViewModel
         {
             StatusMessage = $"Error saving whole file for language: {ex.Message}";
         }
+    }
+
+    /// <summary>
+    /// Copies every LTEXT entry to the target language's TGI, creating the entry or replacing
+    /// its text.
+    /// </summary>
+    private (int Created, int Updated) CopyLtextToTargetLanguage()
+    {
+        var created = 0;
+        var updated = 0;
+
+        foreach (var vm in Entries.ToList())
+        {
+            if (!IsLtextFamilyEntry(vm) || vm.Entry.TGI.TypeID != DBPFTGI.LTEXT.TypeID)
+            {
+                continue;
+            }
+
+            var text = GetLtextText(vm.Entry);
+            if (text is null)
+            {
+                continue;
+            }
+
+            var targetTgi = LtextTgiLanguage.TgiForLanguage(vm.Entry.TGI, LtextSourceLanguage, LtextTargetLanguage);
+            if (targetTgi.IsExactly(vm.Entry.TGI))
+            {
+                // Source and target language resolve to the same TGI (e.g. both left
+                // at "Default") - nothing to clone, this *is* that language's entry.
+                continue;
+            }
+
+            var existedBefore = _service.TryGetEntry(targetTgi) is not null;
+            var newEntry = _service.UpsertLtextEntry(targetTgi, text);
+            UpsertEntryViewModel(newEntry);
+
+            if (existedBefore)
+            {
+                updated++;
+            }
+            else
+            {
+                created++;
+            }
+        }
+
+        return (created, updated);
     }
 
     /// <summary>
@@ -323,7 +333,7 @@ public sealed partial class MainWindowViewModel
 
                 var targetTgi = LtextTgiLanguage.TgiForLanguage(tgi, LtextSourceLanguage, LtextTargetLanguage);
                 var msgstr = string.Empty;
-                if (!targetTgi.Matches(tgi) && _service.TryGetEntry(targetTgi) is { } targetEntry)
+                if (!targetTgi.IsExactly(tgi) && _service.TryGetEntry(targetTgi) is { } targetEntry)
                 {
                     msgstr = GetLtextText(targetEntry) ?? string.Empty;
                 }
@@ -373,7 +383,7 @@ public sealed partial class MainWindowViewModel
                     continue;
                 }
 
-                var sourceTgi = new TGI(typeId, groupId, instanceId);
+                var sourceTgi = TgiFactory.Exact(typeId, groupId, instanceId);
                 var targetTgi = LtextTgiLanguage.TgiForLanguage(sourceTgi, LtextSourceLanguage, LtextTargetLanguage);
 
                 var newEntry = _service.UpsertLtextEntry(targetTgi, poEntry.Msgstr);
@@ -443,7 +453,7 @@ public sealed partial class MainWindowViewModel
         foreach (var (instanceId, members) in byInstance.OrderBy(kv => kv.Key))
         {
             var baseGroup = members.Min(m => m.Entry.TGI.GroupID);
-            var baseTgi = new TGI(DBPFTGI.LTEXT.TypeID, baseGroup, instanceId);
+            var baseTgi = TgiFactory.Exact(DBPFTGI.LTEXT.TypeID, baseGroup, instanceId);
             var orderedMembers = members.OrderBy(m => m.Entry.TGI.GroupID).ToList();
 
             var preview = GetLtextText(orderedMembers[0].Entry) ?? string.Empty;

@@ -167,7 +167,7 @@ ViewModels/                 MVVM view models (no external MVVM toolkit dependenc
   ├─ Rows/                    Row/item ViewModels for lists and grids
   ├─ S3D/                     S3D editor row/toggle ViewModels
   ├─ T21/                     T21 editor row ViewModels
-  └─ (root)                   MainWindowViewModel (+ its LTEXT/T21 partial-class files), MainWindowShellViewModel, MVVM infrastructure
+  └─ (root)                   MainWindowViewModel (one partial-class file per editor or panel), MainWindowShellViewModel, MVVM infrastructure
 Views/                      Avalonia windows/controls (XAML + code-behind)
   ├─ Dialogs/                 One window per dialog
   ├─ S3D/                     S3D editor sub-dialogs (Geometry/Material/UV/Animation/Prop/RegPoint/Hex)
@@ -234,11 +234,8 @@ running the whole time.
 TGI arguments accept either one `"tgi": "TTTTTTTT-GGGGGGGG-IIIIIIII"` string or separate
 `"type"`/`"group"`/`"instance"` hex fields, matching dbpf-mcp's own convention.
 
-**One important, non-obvious csDBPF behavior**: if you pass a Group ID of exactly
-`00000000`, csDBPF's own `TGI` constructor silently *randomizes* it instead of keeping it
-zero (confirmed directly - two identical calls produce two different Group IDs). This
-isn't a bug in this app; it's inherited from the same `TGI` type the whole GUI is built on.
-If you need a specific, predictable TGI, don't use an all-zero Group ID.
+A Group or Instance of `00000000` is taken literally. csDBPF itself doesn't do that: see
+[Zero in a TGI](#zero-in-a-tgi).
 
 #### Read
 
@@ -316,7 +313,7 @@ brand-new Exemplar with properties:
    actual characters) rather than the real string value. `GetTypedData()` (no index) does
    return the correct `char[]`.
 
-`Models/ExemplarEncodeWorkaround.cs` reproduces `Encode()`'s real logic for the
+`Models/Exemplar/ExemplarEncodeWorkaround.cs` reproduces `Encode()`'s real logic for the
 Binary-encoding case this app uses, fixing all three - round-trip tested: build a property,
 encode, re-decode with `ExemplarBinaryParser`, confirm the value survives exactly, for both
 a normal Exemplar and a genuinely empty one. `DbpfService`/`T21LhdConverter` (the GUI's own
@@ -327,6 +324,26 @@ Changing an exemplar's compression (`DbpfService.SetEntryCompression`) doesn't d
 all: only its existing bytes are compressed or decompressed. After decoding a *text* exemplar,
 csDBPF tries to load `new_properties.xml` from a folder on its author's PC and throws, and
 bytes it can't read would be lost.
+
+### Zero in a TGI
+
+Zero is an ordinary value in a TGI: every legacy UI entry has Type `00000000`, and SC4Radio
+packs use Instance `00000000`. csDBPF treats it specially in three places, all worked around:
+
+1. **Its `TGI(uint, uint, uint)` constructor replaces a zero Group or Instance with a random
+   number.** `TgiFactory.Exact` keeps it.
+2. **Opening a file does the same to every entry with such a TGI**, so opening and saving a
+   package was enough to change it. `DbpfFileReader` reads the real numbers from the file's own
+   index and puts them back.
+3. **`TGI.Matches` reads a zero as "any value".** Replacing or removing a UI entry could hit
+   another entry that only shared its Group and Instance. `IsExactly` compares all three.
+
+### Files csDBPF can't read whole
+
+csDBPF hides every error while it opens a file. A file that isn't a DBPF package looks like an
+empty one, and an exemplar of zero bytes makes it drop that entry and all those after it, which
+the next save would then delete. `DbpfFileReader` compares the entries with the file's own
+index and refuses to open such a file, naming the first entry that can't be read.
 
 ### Not yet covered
 
@@ -343,7 +360,7 @@ bytes it can't read would be lost.
 ## Property reading
 
 The Properties panel reads Exemplar/Cohort properties using an independent binary parser
-(`Models/ExemplarBinaryParser.cs`), ported and cross-checked byte-for-byte against Ilive
+(`Models/Exemplar/ExemplarBinaryParser.cs`), ported and cross-checked byte-for-byte against Ilive
 Reader's own Exemplar decoder, instead of relying solely on the bundled csDBPF library's
 own property list. On a real Lot Configuration Exemplar (heavy on "array-mode" repeating
 properties, e.g. one `LotConfigPropertyLotObject` entry per object placed on the lot),

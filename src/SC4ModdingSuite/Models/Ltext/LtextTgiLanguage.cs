@@ -34,7 +34,7 @@ public static class LtextTgiLanguage
         unchecked
         {
             var shiftedGroup = sourceTgi.GroupID - (uint)sourceLanguage.Offset + (uint)targetLanguage.Offset;
-            return new TGI(sourceTgi.TypeID, shiftedGroup, sourceTgi.InstanceID);
+            return TgiFactory.Exact(sourceTgi.TypeID, shiftedGroup, sourceTgi.InstanceID);
         }
     }
 

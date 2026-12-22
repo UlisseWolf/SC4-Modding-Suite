@@ -24,17 +24,21 @@ namespace SC4ModdingSuite.ViewModels;
 public sealed class GroupPatchDialogViewModel : ViewModelBase
 {
     private readonly MainWindowViewModel _document;
-    private readonly IReadOnlyList<DBPFEntry> _targetEntries;
+    private readonly RepeatableEntryEdit _edit;
 
     public GroupPatchDialogViewModel(MainWindowViewModel document, IReadOnlyList<DBPFEntry> targetEntries)
     {
         _document = document;
-        _targetEntries = targetEntries;
-        _newGroupHex = targetEntries.Count == 1 ? $"0x{targetEntries[0].TGI.GroupID:X8}" : "0x00000000";
-        ApplyCommand = new RelayCommand(_ => Apply(), _ => _targetEntries.Count > 0);
+        _edit = new RepeatableEntryEdit(document.Service, targetEntries);
+
+        // Only the group the entries already share is worth suggesting. Zero is a real group,
+        // not "none", so it isn't offered as a default.
+        var groups = targetEntries.Select(e => e.TGI.GroupID).Distinct().ToList();
+        _newGroupHex = groups.Count == 1 ? $"0x{groups[0]:X8}" : string.Empty;
+        ApplyCommand = new RelayCommand(_ => Apply(), _ => TargetCount > 0);
     }
 
-    public int TargetCount => _targetEntries.Count;
+    public int TargetCount => _edit.Originals.Count;
 
     private string _newGroupHex;
     public string NewGroupHex
@@ -54,30 +58,58 @@ public sealed class GroupPatchDialogViewModel : ViewModelBase
 
     private void Apply()
     {
-        if (_targetEntries.Count == 0)
+        if (TargetCount == 0)
         {
             StatusMessage = "Select at least one entry in the main list first.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(NewGroupHex))
+        {
+            StatusMessage = "Type the new Group ID first.";
             return;
         }
 
         try
         {
             var newGroup = EntryClipboard.ParseHex(NewGroupHex);
-            var applied = 0;
-
-            foreach (var entry in _targetEntries)
+            if (FirstClash(newGroup) is { } clash)
             {
-                var tgi = entry.TGI;
-                _document.Service.ChangeEntryTgi(entry, tgi.TypeID, newGroup, tgi.InstanceID, randomizeGroup: false, randomizeInstance: false);
-                applied++;
+                StatusMessage = $"Nothing was changed: more than one entry would become {clash.TypeID:X8}-{clash.GroupID:X8}-{clash.InstanceID:X8}.";
+                return;
+            }
+
+            for (var i = 0; i < TargetCount; i++)
+            {
+                _edit.ChangeGroup(i, newGroup);
             }
 
             _document.ReloadEntries();
-            StatusMessage = $"Patched Group ID on {applied} entr{(applied == 1 ? "y" : "ies")}.";
+            StatusMessage = $"Patched Group ID on {TargetCount} entr{(TargetCount == 1 ? "y" : "ies")}.";
         }
         catch (Exception ex)
         {
             StatusMessage = $"Error while patching: {ex.Message}";
         }
+    }
+
+    /// <summary>
+    /// The first TGI that two entries would share after the change, or null: for example the
+    /// languages of one LTEXT, which differ only by group.
+    /// </summary>
+    private TGI? FirstClash(uint newGroup)
+    {
+        var changing = _edit.Current.ToHashSet();
+        var taken = _document.Service.Entries.Where(e => !changing.Contains(e))
+            .Select(e => (e.TGI.TypeID, e.TGI.GroupID, e.TGI.InstanceID)).ToHashSet();
+        foreach (var entry in _edit.Current)
+        {
+            if (!taken.Add((entry.TGI.TypeID, newGroup, entry.TGI.InstanceID)))
+            {
+                return TgiFactory.Exact(entry.TGI.TypeID, newGroup, entry.TGI.InstanceID);
+            }
+        }
+
+        return null;
     }
 }

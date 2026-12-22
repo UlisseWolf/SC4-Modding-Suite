@@ -51,8 +51,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
 
     public LocalizationService()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        _folder = Path.Combine(appData, "SC4ModdingSuite", "Localization");
+        _folder = Path.Combine(AppDataFolder.Root, "Localization");
         MigrateLegacyPortuguese();
         EmbeddedResourceSeeder.SeedFolder(_folder, "Localization");
     }

@@ -15,10 +15,8 @@ public sealed class AppOptionsService
 
     public AppOptionsService()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var folder = Path.Combine(appData, "SC4ModdingSuite");
-        Directory.CreateDirectory(folder);
-        _path = Path.Combine(folder, "options.json");
+        Directory.CreateDirectory(AppDataFolder.Root);
+        _path = Path.Combine(AppDataFolder.Root, "options.json");
     }
 
     public AppOptions Load()
@@ -39,16 +37,18 @@ public sealed class AppOptionsService
         return new AppOptions();
     }
 
-    public void Save(AppOptions options)
+    /// <returns>Why the file couldn't be written, or null. The change still applies until the app closes.</returns>
+    public string? Save(AppOptions options)
     {
         try
         {
             var json = JsonSerializer.Serialize(options, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(_path, json);
+            return null;
         }
-        catch
+        catch (Exception ex)
         {
-            // Best-effort only; a failed write just means changes aren't persisted this run.
+            return ex.Message;
         }
     }
 }

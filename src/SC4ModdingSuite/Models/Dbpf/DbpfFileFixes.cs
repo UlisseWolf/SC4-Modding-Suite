@@ -6,7 +6,7 @@ namespace SC4ModdingSuite.Models;
 /// <summary>
 /// Workarounds for two more confirmed bugs in csDBPF's compiled <c>DBPFFile</c> (filed
 /// upstream, no fix available yet - csDBPF ships as a compiled DLL with no source to
-/// patch directly, same situation as <see cref="ExemplarEncodeFix"/>):
+/// patch directly, same situation as <see cref="ExemplarEncodeWorkaround"/>):
 ///
 /// <list type="bullet">
 /// <item><description><b>RemoveEntry(int position)</b> reads
@@ -46,7 +46,54 @@ public static class DbpfFileFixes
     /// <returns><see langword="true"/> if a matching entry was found and removed; <see langword="false"/> if no entry had that TGI.</returns>
     public static bool RemoveEntry(DBPFFile file, TGI tgi)
     {
-        var index = file.ListOfEntries.FindIndex(e => e.TGI.Matches(tgi));
+        return RemoveAt(file, file.ListOfEntries.FindIndex(e => e.TGI.IsExactly(tgi)));
+    }
+
+    /// <summary>
+    /// Removes exactly <paramref name="entry"/>, even if another entry has the same TGI.
+    /// Falls back to its TGI if that object is not in the file.
+    /// </summary>
+    public static bool RemoveEntry(DBPFFile file, DBPFEntry entry)
+    {
+        var index = file.ListOfEntries.FindIndex(e => ReferenceEquals(e, entry));
+        return index >= 0 ? RemoveAt(file, index) : RemoveEntry(file, entry.TGI);
+    }
+
+    /// <summary>
+    /// Puts <paramref name="newEntry"/> where <paramref name="oldEntry"/> is, so the order of
+    /// the package doesn't change and no other entry is touched.
+    /// </summary>
+    public static void ReplaceEntry(DBPFFile file, DBPFEntry oldEntry, DBPFEntry newEntry)
+    {
+        var index = file.ListOfEntries.FindIndex(e => ReferenceEquals(e, oldEntry));
+        if (index < 0)
+        {
+            throw new InvalidOperationException("The entry to replace is no longer in this package.");
+        }
+
+        ReplaceAt(file, index, newEntry);
+    }
+
+    private static void ReplaceAt(DBPFFile file, int index, DBPFEntry newEntry)
+    {
+        var oldSize = file.ListOfEntries[index].ByteData?.LongLength ?? 0L;
+        var newSize = newEntry.ByteData?.LongLength ?? 0L;
+
+        file.ListOfEntries[index] = newEntry;
+        file.ListOfTGIs[index] = newEntry.TGI;
+
+        AdjustDataSize(file, newSize - oldSize);
+    }
+
+    /// <summary>
+    /// The first entry with exactly this TGI, or null. Replaces <c>DBPFFile.GetEntry</c>,
+    /// which reads a zero as "any value" (see <see cref="TgiFactory"/>).
+    /// </summary>
+    public static DBPFEntry? FindEntry(DBPFFile file, TGI tgi) =>
+        file.ListOfEntries.Find(e => e.TGI.IsExactly(tgi));
+
+    private static bool RemoveAt(DBPFFile file, int index)
+    {
         if (index < 0)
         {
             return false;
@@ -75,7 +122,7 @@ public static class DbpfFileFixes
     /// </param>
     public static void AddOrUpdateEntry(DBPFFile file, DBPFEntry entry, DBPFEntry? insertAfter = null)
     {
-        var index = file.ListOfEntries.FindIndex(e => e.TGI.Matches(entry.TGI));
+        var index = file.ListOfEntries.FindIndex(e => e.TGI.IsExactly(entry.TGI));
         if (index < 0)
         {
             file.AddEntry(entry);
@@ -86,13 +133,7 @@ public static class DbpfFileFixes
             return;
         }
 
-        var oldSize = file.ListOfEntries[index].ByteData?.LongLength ?? 0L;
-        var newSize = entry.ByteData?.LongLength ?? 0L;
-
-        file.ListOfEntries[index] = entry;
-        file.ListOfTGIs[index] = entry.TGI;
-
-        AdjustDataSize(file, newSize - oldSize);
+        ReplaceAt(file, index, entry);
     }
 
     /// <summary>
@@ -116,7 +157,7 @@ public static class DbpfFileFixes
         entries.Insert(target, moved);
 
         var tgis = file.ListOfTGIs;
-        if (tgis.Count == entries.Count && tgis[last].Matches(moved.TGI))
+        if (tgis.Count == entries.Count && tgis[last].IsExactly(moved.TGI))
         {
             var movedTgi = tgis[last];
             tgis.RemoveAt(last);

@@ -37,7 +37,7 @@ public static class S3DWriter
         WriteRegp(stream, model);
 
         var bytes = stream.ToArray();
-        var totalSize = BitConverter.GetBytes(bytes.Length);
+        var totalSize = LittleEndian.GetBytes(bytes.Length);
         Array.Copy(totalSize, 0, bytes, 4, 4);
         return bytes;
     }
@@ -322,7 +322,7 @@ public static class S3DWriter
         stream.Position = endPos;
     }
 
-    private static void WriteUInt32(MemoryStream stream, uint value) => stream.Write(BitConverter.GetBytes(value));
-    private static void WriteUInt16(MemoryStream stream, ushort value) => stream.Write(BitConverter.GetBytes(value));
-    private static void WriteSingle(MemoryStream stream, float value) => stream.Write(BitConverter.GetBytes(value));
+    private static void WriteUInt32(MemoryStream stream, uint value) => stream.Write(LittleEndian.GetBytes(value));
+    private static void WriteUInt16(MemoryStream stream, ushort value) => stream.Write(LittleEndian.GetBytes(value));
+    private static void WriteSingle(MemoryStream stream, float value) => stream.Write(LittleEndian.GetBytes(value));
 }
