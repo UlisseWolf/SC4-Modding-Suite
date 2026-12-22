@@ -309,7 +309,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        document.ExportAllEntries(path);
+        if (await ConfirmDialog.AskToReplaceAsync(this, EntryExporter.ExistingFiles(document.Service.Entries, path).Count))
+        {
+            document.ExportAllEntries(path, overwrite: true);
+        }
     }
 
     private async void OnOpenOptionsClick(object? sender, RoutedEventArgs e)

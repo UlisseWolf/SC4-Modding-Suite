@@ -100,7 +100,8 @@ Pre-built, self-contained binaries (no .NET installation needed) are published o
   **Select From List**, which selects every entry matching a TGI list from the clipboard.
 - **Import / Export:** extract any entry, replace an entry from a file, export a whole
   package (raw or readable text), save decoded data, and write header dumps. Exported file
-  names follow Ilive Reader's convention, so they stay interchangeable.
+  names follow Ilive Reader's convention, so they stay interchangeable. Files already in the
+  folder are replaced only if you confirm.
 - **Compare DATs**, **Merge DATs** and **Directory Sync** between packages.
 
 ### Exemplar / Cohort properties
