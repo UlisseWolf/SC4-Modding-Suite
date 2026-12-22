@@ -92,16 +92,42 @@ public static class ExemplarEncodeWorkaround
         var uncompressed = bytes.ToArray();
         var compressed = compress ? QFS.Compress(uncompressed) : null;
 
+        SetByteData(exemplar, compressed ?? uncompressed);
+
+        // Encode() itself starts with "if (!_isDecoded) return;" - set unconditionally so a
+        // later real Encode() call on this same object doesn't silently no-op.
+        IsDecodedField?.SetValue(exemplar, true);
+    }
+
+    /// <summary>
+    /// Compresses or decompresses the entry's existing bytes, without decoding the exemplar.
+    /// Compression doesn't need its properties, and rebuilding it from csDBPF's
+    /// <c>Decode()</c> went wrong in two ways: on text exemplars it threw, because csDBPF then
+    /// loads <c>new_properties.xml</c> from a folder on its author's PC
+    /// (<c>C:\source\repos\csDBPF\...</c>), and bytes csDBPF can't read (a damaged
+    /// exemplar, data after the last property) were silently dropped.
+    /// Payloads that QFS can't make smaller stay uncompressed.
+    /// </summary>
+    public static void SetCompression(DBPFEntryEXMP exemplar, bool compress)
+    {
+        if (exemplar.IsCompressed == compress)
+        {
+            return;
+        }
+
+        var uncompressed = RawEntryBytes.GetDecompressed(exemplar)
+            ?? throw new InvalidOperationException("The exemplar's data could not be read.");
+        SetByteData(exemplar, (compress ? QFS.Compress(uncompressed) : null) ?? uncompressed);
+    }
+
+    private static void SetByteData(DBPFEntryEXMP exemplar, byte[] bytes)
+    {
         if (ByteDataSetter is null)
         {
             throw new InvalidOperationException("csDBPF's DBPFEntry.ByteData setter wasn't found by reflection - csDBPF version mismatch?");
         }
 
-        ByteDataSetter.Invoke(exemplar, new object[] { compressed ?? uncompressed });
-
-        // Encode() itself starts with "if (!_isDecoded) return;" - set unconditionally so a
-        // later real Encode() call on this same object doesn't silently no-op.
-        IsDecodedField?.SetValue(exemplar, true);
+        ByteDataSetter.Invoke(exemplar, new object[] { bytes });
     }
 
     /// <summary>

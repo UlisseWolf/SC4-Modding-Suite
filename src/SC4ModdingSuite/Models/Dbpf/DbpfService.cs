@@ -641,21 +641,17 @@ public sealed class DbpfService
             throw new InvalidOperationException("No package is currently open.");
         }
 
-        // Make sure the entry's decoded object model is populated before re-encoding it -
-        // Encode() serializes "the current state of the entry's data object", so a fresh
-        // Decode() first guarantees that state actually reflects the on-disk payload.
-        entry.Decode();
-
-        // See ExemplarEncodeWorkaround: Exemplar/Cohort entries need the corrected encoder,
-        // not csDBPF's own buggy Encode() (crashes on small payloads - see that class's
-        // own doc comment) - other entry types (FSH, S3D, ...) still use their own real
-        // Encode() as-is, which doesn't have this specific bug.
+        // Exemplar/Cohort entries: only the compression of the existing bytes changes, see
+        // ExemplarEncodeWorkaround.SetCompression for why they are not decoded and rebuilt.
         if (entry is DBPFEntryEXMP exemplar)
         {
-            ExemplarEncodeWorkaround.Encode(exemplar, compress);
+            ExemplarEncodeWorkaround.SetCompression(exemplar, compress);
         }
         else
         {
+            // Encode() serializes "the current state of the entry's data object", so a fresh
+            // Decode() first guarantees that state actually reflects the on-disk payload.
+            entry.Decode();
             entry.Encode(compress);
         }
 
@@ -684,19 +680,7 @@ public sealed class DbpfService
         {
             try
             {
-                entry.Decode();
-
-                // See ExemplarEncodeWorkaround: Exemplar/Cohort entries need the corrected
-                // encoder, not csDBPF's own buggy Encode() (crashes on small payloads).
-                if (entry is DBPFEntryEXMP exemplar)
-                {
-                    ExemplarEncodeWorkaround.Encode(exemplar, compress);
-                }
-                else
-                {
-                    entry.Encode(compress);
-                }
-
+                SetEntryCompression(entry, compress);
                 succeeded++;
             }
             catch
