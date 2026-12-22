@@ -33,6 +33,11 @@ namespace SC4ModdingSuite.Models;
 /// for-byte unchanged - this is deliberately a narrow, surgical mirror of just the
 /// left/right-sensitive geometry, not a full property rebuild, so nothing about a real file
 /// this app doesn't otherwise understand gets silently dropped.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows Jondor's meaning of the properties; the mirrored result
+/// is not checked in the game.
+/// </para>
 /// </summary>
 public static class T21LhdConverter
 {
