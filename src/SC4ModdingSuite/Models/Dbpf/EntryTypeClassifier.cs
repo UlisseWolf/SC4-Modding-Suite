@@ -31,7 +31,6 @@ namespace SC4ModdingSuite.Models;
 /// </summary>
 public static class EntryTypeClassifier
 {
-
     /// <summary>True if this entry's Type ID is the one shared between WAV/LTEXT/XA.</summary>
     public static bool IsLtextWavXaType(TGI tgi) => tgi.TypeID == EntryTypeIds.LtextWavXaLev;
 
@@ -65,6 +64,27 @@ public static class EntryTypeClassifier
         var maxChars = (data.Length - 4) / 2;
         var charCount = Math.Clamp(declaredChars, 0, maxChars);
         return Encoding.Unicode.GetString(data, 4, charCount * 2);
+    }
+
+    /// <summary>
+    /// True if the entry really holds an LTEXT. csDBPF gives the class
+    /// <see cref="DBPFEntryLTEXT"/> to everything with this Type ID outside the WAV group,
+    /// whatever its bytes are: LEV tables and XA audio too, with a null text. Trusting the
+    /// class showed them as empty texts, and saving that text destroyed them. Checked by
+    /// opening one entry of each kind with the committed csDBPF.dll.
+    /// </summary>
+    public static bool IsLtext(DBPFEntry entry) => ReadLtext(entry) is not null;
+
+    /// <summary>The entry's text, or null if it isn't an LTEXT (see <see cref="IsLtext"/>).</summary>
+    public static string? ReadLtext(DBPFEntry entry)
+    {
+        if (!IsLtextWavXaType(entry.TGI))
+        {
+            return null;
+        }
+
+        var bytes = RawEntryBytes.GetDecompressed(entry);
+        return LooksLikeRiffWav(bytes) ? null : TryDecodeAsLtext(bytes);
     }
 
     /// <summary>

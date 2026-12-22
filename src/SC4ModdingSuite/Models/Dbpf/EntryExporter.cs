@@ -32,9 +32,8 @@ public static class EntryExporter
     /// TGI Type ID 0x2026960B is shared between WAV, LTEXT, and XA audio (see
     /// <see cref="EntryTypeClassifier"/>), so - matching Ilive Reader's own
     /// <c>_entry::SetFlag</c> - the ".wav" guess additionally checks that the bytes
-    /// actually start with the RIFF magic, instead of trusting the Type ID alone; anything
-    /// else under that Type ID exports as ".ltext" (it is LTEXT in the overwhelming
-    /// majority of real packages - see <see cref="EntryTypeClassifier.TryDecodeAsLtext"/>).
+    /// actually start with the RIFF magic, instead of trusting the Type ID alone. LEV tables
+    /// are also recognised by their bytes; what is left (XA audio) exports as ".bin".
     /// Type ID 0x00000000 is the legitimate "UI" format, not a "blank/unknown" marker, so
     /// it is not special-cased here - <see cref="DBPFEntryUI"/> covers it below.
     /// </summary>
@@ -42,14 +41,14 @@ public static class EntryExporter
     {
         DBPFEntryPNG => ".png",
         DBPFEntryFSH => ".fsh",
-        DBPFEntryLTEXT => ".txt",
+        DBPFEntryLTEXT when EntryTypeClassifier.IsLtext(entry) => ".txt",
         DBPFEntryUI => ".ui.txt",
         DBPFEntryEXMP exmp => exmp.IsCohort ? ".cohort" : ".exmp",
         _ when entry.TGI.TypeID == EntryTypeIds.S3D => ".s3d",
         _ when RadioStationPack.IsAudioType(entry.TGI.TypeID) => ".mp3",
         _ when entry.TGI.TypeID is RadioStationPack.TypeSongList or RadioStationPack.TypeStationName => ".txt",
         _ when entry.TGI.TypeID == RadioStationPack.TypeLogo => LogoExtension(entry),
-        _ when EntryTypeClassifier.IsLtextWavXaType(entry.TGI) => IsRiffWav(entry) ? ".wav" : ".ltext",
+        _ when EntryTypeClassifier.IsLtextWavXaType(entry.TGI) => SharedTypeExtension(entry),
         _ => ".bin",
     };
 
@@ -65,15 +64,20 @@ public static class EntryExporter
         }
     }
 
-    private static bool IsRiffWav(DBPFEntry entry)
+    /// <summary>For the Type ID that WAV, LTEXT, LEV and XA share: told apart by the bytes.</summary>
+    private static string SharedTypeExtension(DBPFEntry entry)
     {
         try
         {
-            return EntryTypeClassifier.LooksLikeRiffWav(RawEntryBytes.GetDecompressed(entry));
+            var bytes = RawEntryBytes.GetDecompressed(entry);
+            return EntryTypeClassifier.LooksLikeRiffWav(bytes) ? ".wav"
+                : LevCodec.LooksLikeLev(bytes) ? ".lev"
+                : EntryTypeClassifier.TryDecodeAsLtext(bytes) is not null ? ".ltext"
+                : ".bin";
         }
         catch
         {
-            return false;
+            return ".bin";
         }
     }
 
@@ -96,10 +100,9 @@ public static class EntryExporter
     /// </summary>
     public static void ExportEntryTo(DBPFEntry entry, string filePath)
     {
-        if (entry is DBPFEntryLTEXT ltext)
+        if (entry is DBPFEntryLTEXT && EntryTypeClassifier.ReadLtext(entry) is { } text)
         {
-            entry.Decode();
-            File.WriteAllText(filePath, ltext.Text ?? string.Empty, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllText(filePath, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             return;
         }
 
