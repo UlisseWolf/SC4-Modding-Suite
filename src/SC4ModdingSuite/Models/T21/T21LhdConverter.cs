@@ -34,11 +34,6 @@ namespace SC4ModdingSuite.Models;
 /// left/right-sensitive geometry, not a full property rebuild (unlike the T21 Editor's own
 /// SAVE button), so nothing about a real file this app doesn't otherwise understand gets
 /// silently dropped.
-///
-/// <para>
-/// Confidence: <b>probable</b>. Follows Jondor's meaning of the properties; the mirrored result
-/// is not checked in the game.
-/// </para>
 /// </summary>
 public static class T21LhdConverter
 {
