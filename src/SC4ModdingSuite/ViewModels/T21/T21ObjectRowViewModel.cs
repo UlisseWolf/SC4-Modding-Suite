@@ -157,6 +157,10 @@ public sealed class T21ObjectRowViewModel : ViewModelBase
             ((shown[LodAndFlag] & bits) == (source.Shown[LodAndFlag] & bits) ? source.Raw : shown)[LodAndFlag] & bits;
     }
 
+    /// <summary>Every field as it is shown, to see whether anything was changed.</summary>
+    public string FieldsText() => FormattableString.Invariant(
+        $"{ObjectType}|{Lod}|{Flag}|{Rotation}|{X}|{Y}|{Z}|{XMin}|{ZMin}|{XMax}|{ZMax}|{ObjectKeyHex}|{IidsText}");
+
     /// <summary>A new row with the same values, those the fields can't show included.</summary>
     public T21ObjectRowViewModel Copy() => new()
     {

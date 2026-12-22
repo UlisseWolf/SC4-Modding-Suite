@@ -449,8 +449,10 @@ public sealed class DbpfService
     /// entry already had), consistent with the rest of the app never requiring a manual
     /// "recompress" step.
     /// </summary>
+    /// <exception cref="ArgumentException">A numeric property without any value.</exception>
     public void AddOrUpdateProperty(DBPFEntryEXMP exemplar, DBPFProperty property)
     {
+        ExemplarEncodeWorkaround.ThrowIfEmpty(property);
         ResyncPropertiesFromBytes(exemplar);
         exemplar.AddOrUpdateProperty(property);
         ReencodePreservingCompression(exemplar);

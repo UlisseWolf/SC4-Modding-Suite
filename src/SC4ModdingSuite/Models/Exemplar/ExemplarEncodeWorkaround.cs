@@ -161,6 +161,18 @@ public static class ExemplarEncodeWorkaround
     }
 
     /// <summary>
+    /// For properties typed in by a person or sent by an MCP client. A file may hold a numeric
+    /// property without values, and it is kept, but creating one is a mistake.
+    /// </summary>
+    public static void ThrowIfEmpty(DBPFProperty property)
+    {
+        if (property is not DBPFPropertyString && property.GetTypedData().Length == 0)
+        {
+            throw new ArgumentException($"Property 0x{property.ID:X8} needs at least one value.");
+        }
+    }
+
+    /// <summary>
     /// A numeric property with no values, which csDBPF's <c>ToBytes()</c> can't write (it reads
     /// the first value). Same layout as any other array: ID, DataType, KeyType 0x80, an unused
     /// byte, then a count of zero.

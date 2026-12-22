@@ -231,6 +231,74 @@ public sealed class T21EditorTests
     }
 
     [Fact]
+    public void Correcting_the_type_in_the_properties_panel_loads_the_t21()
+    {
+        var other = TestExemplars.Binary(3, TestExemplars.SingleNumber(T21Constants.ExemplarTypeProp, 0x20),
+            TestExemplars.String(T21Constants.ExemplarName, "Mine"), TestExemplars.SingleNumber(T21Constants.TileIid, 0x55));
+        var type = ExemplarBinaryParser.ToDbpfProperty(new ParsedExemplarProperty
+        {
+            Id = T21Constants.ExemplarTypeProp, DataType = csDBPF.DBPFProperty.PropertyDataType.UINT32, Values = new object[] { 0x21u },
+        });
+
+        var viewModel = Select(other);
+        viewModel.AddOrUpdateProperty(type);
+        Assert.Equal("Mine", viewModel.T21Name);
+        var saved = Saved(viewModel);
+        Assert.Equal("Mine", saved[T21Constants.ExemplarName]);
+        Assert.Equal("85", saved[T21Constants.TileIid]);
+
+        // With something typed in the blank form, SAVE stops instead of wiping the T21.
+        viewModel = Select(other);
+        viewModel.T21MaxSlopeText = "9";
+        viewModel.AddOrUpdateProperty(type);
+        var before = Bytes(viewModel);
+        viewModel.SaveT21Command.Execute(null);
+        Assert.StartsWith("Could not save", viewModel.T21Status);
+        Assert.Equal(before, Bytes(viewModel));
+    }
+
+    [Fact]
+    public void A_panel_edit_does_not_discard_what_was_typed()
+    {
+        var unrelated = ExemplarBinaryParser.ToDbpfProperty(new ParsedExemplarProperty
+        {
+            Id = Unknown, DataType = csDBPF.DBPFProperty.PropertyDataType.UINT32, Values = new object[] { 43u },
+        });
+        var viewModel = Select(Exemplar());
+        viewModel.T21IidHex = "0x00000009";
+        viewModel.AddOrUpdateProperty(unrelated);
+        Assert.Equal("0x00000009", viewModel.T21IidHex);
+        var saved = Saved(viewModel);
+        Assert.Equal("43", saved[Unknown]);
+        Assert.Equal("9", saved[T21Constants.ExemplarId]);
+    }
+
+    [Fact]
+    public void A_text_where_numbers_are_expected_does_not_stop_the_selection()
+    {
+        var data = TestExemplars.Binary(3, TestExemplars.SingleNumber(T21Constants.ExemplarTypeProp, 0x21),
+            TestExemplars.String(T21Constants.Zones, "oops"), TestExemplars.NumberArray(T21Constants.Wealths));
+        var viewModel = Select(data);
+        Saved(viewModel);
+        Assert.Equal(data, Bytes(viewModel));
+
+        viewModel.T21WealthToggles[0].IsSelected = true;
+        Assert.Equal("0", Saved(viewModel)[T21Constants.Wealths]);
+    }
+
+    [Fact]
+    public void A_property_without_values_can_not_be_added()
+    {
+        var viewModel = Select(Exemplar());
+        viewModel.AddOrUpdateProperty(ExemplarBinaryParser.ToDbpfProperty(new ParsedExemplarProperty
+        {
+            Id = Unknown, DataType = csDBPF.DBPFProperty.PropertyDataType.UINT32, Values = Array.Empty<object>(),
+        }));
+        Assert.Contains("needs at least one value", viewModel.StatusMessage);
+        Assert.Equal(Exemplar(), Bytes(viewModel));
+    }
+
+    [Fact]
     public void A_blank_exemplar_becomes_a_t21()
     {
         var saved = Saved(Select(TestExemplars.Binary(0)));

@@ -281,6 +281,12 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void LoadT21EditorForSelectedEntry()
     {
+        LoadT21Form();
+        _t21LoadedText = T21FormText();
+    }
+
+    private void LoadT21Form()
+    {
         ResetT21Form();
         _t21Source = null;
         _t21Loaded = Array.Empty<DBPFProperty>();
@@ -378,9 +384,11 @@ public sealed partial class MainWindowViewModel
         T21FlipsSelected = T21Constants.FlipOptions[0];
     }
 
-    /// <summary>A property's values as numbers; empty if the exemplar doesn't have it.</summary>
+    /// <summary>A property's values as whole numbers; empty if the exemplar doesn't have it, or has a text or decimals there.</summary>
     private static long[] T21Numbers(ParsedExemplar parsed, uint id) =>
-        parsed.Properties.FirstOrDefault(p => p.Id == id)?.Values.Select(Convert.ToInt64).ToArray() ?? Array.Empty<long>();
+        parsed.Properties.FirstOrDefault(p => p.Id == id) is { } property && !property.Values.Any(v => v is string or float)
+            ? property.Values.Select(Convert.ToInt64).ToArray()
+            : Array.Empty<long>();
 
     private static object? T21FirstValue(ParsedExemplar parsed, uint id) =>
         parsed.Properties.FirstOrDefault(p => p.Id == id)?.Values.FirstOrDefault();
@@ -544,9 +552,12 @@ public sealed partial class MainWindowViewModel
                 return;
             }
 
-            if (_t21Source is not null && !HasSameT21Objects(_t21Source, current))
+            var isFormOutdated = _t21Source is null
+                ? T21Numbers(current, T21Constants.ExemplarTypeProp).FirstOrDefault() == T21Constants.T21ExemplarType
+                : !HasSameT21Objects(_t21Source, current);
+            if (isFormOutdated)
             {
-                T21Status = "Could not save: the lot objects were changed in the Properties panel while this form had changes too. Select the entry again to load them.";
+                T21Status = "Could not save: this T21 was changed in the Properties panel while the form had changes too. Select the entry again to load it.";
                 return;
             }
 
@@ -580,24 +591,29 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void ReloadT21FormIfUnchanged()
     {
-        if (SelectedEntry is null)
+        if (SelectedEntry is not null && T21FormText() == _t21LoadedText)
         {
-            return;
+            ReloadT21Form();
         }
+    }
 
-        try
-        {
-            if (!T21PropertyMerge.AreSame(_t21Loaded, BuildT21Properties(SelectedEntry.Entry.TGI.InstanceID)))
+    /// <summary>Everything the form shows, as it was right after loading.</summary>
+    private string _t21LoadedText = string.Empty;
+
+    /// <summary>
+    /// Everything the form shows, as one text: what is typed counts as a change even if it
+    /// isn't valid, or if SAVE would not write it.
+    /// </summary>
+    private string T21FormText()
+    {
+        var toggles = T21PatternToggles.Concat(T21ZoneToggles).Concat(T21WealthToggles).Concat(T21RotationToggles)
+            .Select(t => t.IsSelected ? "1" : "0");
+        return string.Join("\n", new[]
             {
-                return;
+                T21Name, T21IidHex, T21NoLotConfig.ToString(), T21TileIidHex, T21MinSlopeText, T21MaxSlopeText,
+                T21PatternSizeIs3.ToString(), T21FlipsSelected, string.Concat(toggles),
             }
-        }
-        catch (Exception)
-        {
-            return; // A field holds something that isn't a number: a change not saved yet.
-        }
-
-        ReloadT21Form();
+            .Concat(T21Objects.Select(o => o.FieldsText())));
     }
 
     /// <summary>The next SAVE must compare the form with what was just written, not with what was there before.</summary>
@@ -688,8 +704,8 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>
     /// The selected codes, and those of the loaded T21 that have no toggle. The property can't
-    /// be empty: with none selected it is the first code, or stays missing if the loaded T21
-    /// doesn't have it.
+    /// be empty: with none selected it is the first code, or stays as it is if the loaded T21
+    /// has none either.
     /// </summary>
     private void AddT21Codes(List<DBPFProperty> properties, uint propertyId, IReadOnlyList<T21ToggleViewModel> toggles)
     {
@@ -698,7 +714,7 @@ public sealed partial class MainWindowViewModel
             .ToArray();
         if (codes.Length == 0)
         {
-            if (_t21Source is not null && _t21Source.Properties.All(p => p.Id != propertyId))
+            if (_t21Source is not null && LoadedT21Numbers(propertyId).Length == 0)
             {
                 return;
             }
