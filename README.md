@@ -102,7 +102,6 @@ Pre-built, self-contained binaries (no .NET installation needed) are published o
   package (raw or readable text), save decoded data, and write header dumps. Exported file
   names follow Ilive Reader's convention, so they stay interchangeable.
 - **Compare DATs**, **Merge DATs** and **Directory Sync** between packages.
-- **Compression control:** toggle QFS compression per entry.
 
 ### Exemplar / Cohort properties
 
