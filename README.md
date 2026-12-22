@@ -148,7 +148,8 @@ Pre-built, self-contained binaries (no .NET installation needed) are published o
 ### T21 network lot editor
 
 A dedicated form for T21 exemplars: IID, slope-based prop selection, pattern flags and
-rotation/flip per placed object. Ported from Jondor's standalone T21 Editor.
+rotation/flip per placed object. Ported from Jondor's standalone T21 Editor. SAVE changes only
+what you edited: properties and objects that the form can't show are kept.
 
 ### Analysis tools
 

@@ -87,7 +87,8 @@ a hex+ASCII dump.
 
 **T21 (network lot) editor** - a dedicated form for T21 exemplars (IID, slope-based
 prop selection, pattern flags, rotation/flip per placed object), ported from Jondor's
-standalone T21 Editor tool, plus RHD→LHD mirroring.
+standalone T21 Editor tool, plus RHD→LHD mirroring. Unlike the original, SAVE applies only what
+was changed in the form (`T21PropertyMerge`), so properties and objects it can't show are kept.
 
 **Lua editor** - compile and run Lua 5.0 scripts against a real, natively-compiled Lua
 5.0 interpreter (not a reimplementation), with a Recorder for scripted macro playback.
