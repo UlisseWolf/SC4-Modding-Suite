@@ -92,7 +92,7 @@ public sealed class FormatCodecTests
             var dimensions = Assert.Single(xml.Descendants("DIMENSIONS"));
             Assert.Equal("15.997", dimensions.Attribute("Width")!.Value);
             Assert.Equal("20.250", dimensions.Attribute("Depth")!.Value);
-            Assert.True(xml.Descendants("PROPERTY").Any(p => p.Attribute("Value")!.Value == "Fish & \"Chips\""));
+            Assert.Contains("Fish & \"Chips\"", xml.Descendants("PROPERTY").Select(p => p.Attribute("Value")!.Value));
         }
         finally
         {

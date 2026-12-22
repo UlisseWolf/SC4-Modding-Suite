@@ -75,8 +75,8 @@ Work from the repository root. Paths such as `Models/` below are relative to
 - **Keep the protection of the game's own files.** `SimCity_1.dat` to `SimCity_5.dat` and
   `SimCityLocale.dat` open normally but are never saved in place
   (`Models/Dbpf/ProtectedFileNames.cs`). Do not weaken this check or add a save path that
-  goes around it. Every method that
-  writes a package calls `ProtectedFileNames.ThrowIfReplacing` first.
+  goes around it. Every method that writes a package calls
+  `ProtectedFileNames.ThrowIfReplacing` first.
 - **Write packages only through `DbpfWriter`** (normally via `DbpfService`), which writes
   a temporary file first and then replaces the target. The one
   exception is `RadioStationPack.WritePack`, which creates new radio packs the same way.
@@ -234,8 +234,8 @@ Follow what the repository already does:
 - **Comments explain why**, not what the next line does. **Small functions:** if one needs
   scrolling to be understood, split it.
 - **Binary data is little-endian and explicit** (`LittleEndian` or `BinaryPrimitives`, never
-  `BitConverter`), with lengths checked
-  before reading. A damaged file gives a clear message, never a crash.
+  `BitConverter`), with lengths checked before reading. A damaged file gives a clear message,
+  never a crash.
 - **Numbers in files use `CultureInfo.InvariantCulture`**: many users have a decimal comma.
 - **Errors reach the user.** Do not swallow an exception silently on a path that reads or
   writes the user's data: report it in the status message, or in the MCP tool's error.
