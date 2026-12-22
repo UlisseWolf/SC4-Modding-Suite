@@ -92,6 +92,13 @@ public sealed class T21ObjectRowViewModel : ViewModelBase
     /// <summary>Short label for the grid row / list, e.g. "Prop  0x1234ABCD".</summary>
     public string Summary => $"{ObjectType}  {IidsText.Split(',').FirstOrDefault()?.Trim()}";
 
+    /// <summary>
+    /// The values this row was read from, and what the row gave for them before any change.
+    /// The fields can't hold everything (value 10, a rotation above 3, all the digits of a
+    /// large coordinate), so what wasn't changed is taken from here. Null for a new row.
+    /// </summary>
+    private (long[] Raw, long[] Shown)? _source;
+
     public T21ObjectRowViewModel()
     {
     }
@@ -120,15 +127,34 @@ public sealed class T21ObjectRowViewModel : ViewModelBase
         row.ZMin = (float)v[7] / 0x10000;
         row.XMax = (float)v[8] / 0x10000;
         row.ZMax = (float)v[9] / 0x10000;
-        // v[10] is always reserved/unused (Jondor writes a literal 0 there on save).
+        // v[10] is reserved/unused: a new object gets 0, like in Jondor's editor.
         row.ObjectKeyHex = $"0x{(uint)v[11]:X8}";
-        row.IidsText = string.Join(", ", v.Skip(12).Select(iid => $"0x{(uint)iid:X8}"));
+        row.IidsText = string.Join(", ", v.Skip(FirstIid).Select(iid => $"0x{(uint)iid:X8}"));
+        row._source = (v, row.ShownValues());
 
         return row;
     }
 
     /// <summary>Builds the raw value list for this row's <c>LotConfigPropertyLotObject</c>-style property (Jondor's own <c>saveData</c> write loop).</summary>
     public long[] ToRawValues()
+    {
+        var shown = ShownValues();
+        if (_source is not { } source)
+        {
+            return shown;
+        }
+
+        var fields = shown.Take(FirstIid)
+            .Select((value, i) => value == source.Shown[i] ? source.Raw[i] : value);
+        var iids = shown.Skip(FirstIid).ToArray();
+        var areIidsUnchanged = iids.SequenceEqual(source.Shown.Skip(FirstIid));
+        return fields.Concat(areIidsUnchanged ? source.Raw.Skip(FirstIid) : iids).ToArray();
+    }
+
+    /// <summary>Position of the first IID; the values before it are one field each.</summary>
+    private const int FirstIid = 12;
+
+    private long[] ShownValues()
     {
         var rotIndex = Math.Max(0, T21Constants.RotationOptions.ToList().IndexOf(Rotation));
 

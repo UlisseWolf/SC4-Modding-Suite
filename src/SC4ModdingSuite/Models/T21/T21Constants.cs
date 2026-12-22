@@ -19,13 +19,6 @@ public static class T21Constants
     /// <summary>The Exemplar Type value of every T21.</summary>
     public const long T21ExemplarType = 0x21;
 
-    /// <summary>
-    /// Jondor's own heuristic for "this T21 only cancels/overrides the tile's default config
-    /// and carries no lot config of its own": fewer properties than this in total
-    /// (Type/Name/IID/Version + at least one of everything else would be well over it).
-    /// </summary>
-    public const int FewestPropertiesWithLotConfig = 13;
-
     /// <summary>ExemplarName (string).</summary>
     public const uint ExemplarName = 0x00000020;
 
@@ -64,6 +57,18 @@ public static class T21Constants
     /// prop/flora placed on the lot - Jondor's own <c>OBJECTS</c> constant/loop.
     /// </summary>
     public const uint ObjectsBase = 0x88EDC900;
+
+    /// <summary>Last ID of that run (tropod_Properties.xml in NAMTeam/New_Properties.xml: 0x88EDC900 to 0x88EDCDFF).</summary>
+    public const uint ObjectsLast = 0x88EDCDFF;
+
+    public static bool IsObjectId(uint id) => id is >= ObjectsBase and <= ObjectsLast;
+
+    /// <summary>
+    /// Whether a property belongs to the lot configuration. A T21 with none of them only
+    /// cancels the tile's default one ("no lot config" in the editor).
+    /// </summary>
+    public static bool IsLotConfig(uint id) =>
+        IsObjectId(id) || id is TileIid or MinSlope or MaxSlope or PatternSize or Pattern or Zones or Wealths or Flips or Rots;
 
     /// <summary>Zone type codes 0-15, in order - matches Jondor's <c>zonesCheck[0..15]</c> labels exactly.</summary>
     /// <summary>Group ID shared by every T21 Exemplar - "Network Lots"/"Base Texture" Prop&amp;Flora placement exemplars (same value as <c>MainWindowViewModel.T21GroupId</c>, kept as its own public constant here so Model-layer code like <see cref="T21LhdConverter"/> doesn't need a reference to the ViewModel).</summary>

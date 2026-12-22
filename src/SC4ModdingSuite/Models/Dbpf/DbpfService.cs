@@ -518,11 +518,9 @@ public sealed class DbpfService
     /// calls: a T21 (network lot / Prop&amp;Flora) Exemplar is exactly the kind of
     /// array-property-heavy entry where csDBPF's own decode can leave implausible leftover
     /// property IDs in <see cref="DBPFEntryEXMP.ListOfProperties"/> (see
-    /// <see cref="ExemplarBinaryParser"/>'s remarks) - starting from a clean slate on every
-    /// save, exactly like Jondor's own T21 Editor does (<c>ex.clearProperties()</c> then
-    /// re-adding every property from scratch), guarantees the file written out matches only
-    /// what the T21 Editor's own fields say, with nothing stale left over from whatever
-    /// csDBPF originally (mis-)decoded.
+    /// <see cref="ExemplarBinaryParser"/>'s remarks) - starting from a clean slate guarantees
+    /// that nothing stale is left over from whatever csDBPF originally (mis-)decoded. The
+    /// caller must pass every property to keep: <see cref="T21PropertyMerge"/> does.
     /// </summary>
     public void ReplaceAllProperties(DBPFEntryEXMP exemplar, IEnumerable<DBPFProperty> properties)
     {
