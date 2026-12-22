@@ -83,7 +83,6 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
         }
     }
 
-    private const uint ImageTypeId = 0x856DDBAC;
     private static readonly string[] Sc4FileExtensions = { ".dat", ".sc4lot", ".sc4desc", ".sc4model" };
 
     private readonly Dictionary<(uint Type, uint Group, uint Instance), ImgSharpImage?> _sharedImageCache = new();
@@ -121,7 +120,7 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
 
         // Only images are indexed by (Group,Instance) today (see ScanFolders) - if a caller
         // ever asks for a different TypeID, there's nothing to look up.
-        if (typeId == ImageTypeId && _imageLocationIndex.TryGetValue((group, instance), out var path))
+        if (typeId == EntryTypeIds.Image && _imageLocationIndex.TryGetValue((group, instance), out var path))
         {
             try
             {
@@ -321,7 +320,7 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
                         // entry lives, purely as a (Group,Instance) location index (no
                         // decoding here) - see ResolveSharedImage/_imageLocationIndex.
                         imageEntries = allEntries
-                            .Where(e => e.TGI.TypeID == ImageTypeId)
+                            .Where(e => e.TGI.TypeID == EntryTypeIds.Image)
                             .Select(e => new CachedImageLocation { GroupId = e.TGI.GroupID, InstanceId = e.TGI.InstanceID })
                             .ToList();
                         reparsed++;
@@ -347,7 +346,7 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
                     rows.Add(new AnalysisResultRowViewModel
                     {
                         FilePath = path,
-                        Tgi = new TGI(0, e.GroupId, e.InstanceId),
+                        Tgi = TgiFactory.Exact(0, e.GroupId, e.InstanceId),
                         EntryType = e.EntryType,
                         SizeBytes = e.SizeBytes,
                     });

@@ -40,7 +40,7 @@ public sealed class S3DReorientDialogViewModel : ViewModelBase
         // remarks on why this app doesn't assume a specific bit-level encoding beyond that).
         _entries = entries.OrderBy(e => e.TGI.InstanceID).ToList();
 
-        var nonS3D = _entries.Count(e => e.TGI.TypeID != 0x5AD0E817);
+        var nonS3D = _entries.Count(e => e.TGI.TypeID != EntryTypeIds.S3D);
         StatusMessage = nonS3D > 0
             ? $"Warning: {nonS3D} of {_entries.Count} selected entr(y/ies) are not S3D models - Reorient only makes sense for S3D model sets."
             : $"{_entries.Count} S3D model(s) selected, ordered by ascending Instance ID.";

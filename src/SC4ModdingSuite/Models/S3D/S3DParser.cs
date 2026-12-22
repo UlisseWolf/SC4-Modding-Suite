@@ -408,8 +408,8 @@ public static class S3DParser
         ushort major = 0, minor = 0;
         if (iVert > 0 && iHead + CommonHeadSize + 4 <= data.Length)
         {
-            major = BitConverter.ToUInt16(data, iHead + CommonHeadSize);
-            minor = BitConverter.ToUInt16(data, iHead + CommonHeadSize + 2);
+            major = LittleEndian.ToUInt16(data, iHead + CommonHeadSize);
+            minor = LittleEndian.ToUInt16(data, iHead + CommonHeadSize + 2);
         }
 
         var model = new S3DModel { MajorRevision = major, MinorRevision = minor };
@@ -544,24 +544,24 @@ public static class S3DParser
             return;
         }
 
-        var blockCount = BitConverter.ToUInt32(data, index);
+        var blockCount = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < blockCount && index + 8 <= chunkEnd; b++)
         {
             var block = new S3DVertexBlock();
 
-            var flag = BitConverter.ToUInt16(data, index);
-            var vertexCount = BitConverter.ToUInt16(data, index + 2);
+            var flag = LittleEndian.ToUInt16(data, index);
+            var vertexCount = LittleEndian.ToUInt16(data, index + 2);
             uint format;
 
             if (major >= 1 && minor >= 4)
             {
-                format = BitConverter.ToUInt32(data, index + 4);
+                format = LittleEndian.ToUInt32(data, index + 4);
             }
             else
             {
-                var type = BitConverter.ToUInt16(data, index + 4);
+                var type = LittleEndian.ToUInt16(data, index + 4);
                 format = type switch
                 {
                     1 => FormatC4Ub,
@@ -579,9 +579,9 @@ public static class S3DParser
 
             for (var v = 0; v < vertexCount && index + 12 <= chunkEnd; v++)
             {
-                var x = BitConverter.ToSingle(data, index);
-                var y = BitConverter.ToSingle(data, index + 4);
-                var z = BitConverter.ToSingle(data, index + 8);
+                var x = LittleEndian.ToSingle(data, index);
+                var y = LittleEndian.ToSingle(data, index + 4);
+                var z = LittleEndian.ToSingle(data, index + 8);
                 block.Positions.Add(new Vector3(x, y, z));
                 index += 12;
 
@@ -603,16 +603,16 @@ public static class S3DParser
 
                 if (hasUv0 && index + 8 <= chunkEnd)
                 {
-                    var u0 = BitConverter.ToSingle(data, index);
-                    var v0 = BitConverter.ToSingle(data, index + 4);
+                    var u0 = LittleEndian.ToSingle(data, index);
+                    var v0 = LittleEndian.ToSingle(data, index + 4);
                     block.Uvs.Add(new Vector2(u0, v0));
                     index += 8;
                 }
 
                 if (hasUv1 && index + 8 <= chunkEnd)
                 {
-                    var u1 = BitConverter.ToSingle(data, index);
-                    var v1 = BitConverter.ToSingle(data, index + 4);
+                    var u1 = LittleEndian.ToSingle(data, index);
+                    var v1 = LittleEndian.ToSingle(data, index + 4);
                     block.Uv1s.Add(new Vector2(u1, v1));
                     index += 8;
                 }
@@ -630,23 +630,23 @@ public static class S3DParser
             return;
         }
 
-        var blockCount = BitConverter.ToUInt32(data, index);
+        var blockCount = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < blockCount && index + 6 <= chunkEnd; b++)
         {
             var block = new S3DIndexBlock
             {
-                Flag = BitConverter.ToUInt16(data, index),
-                Stride = BitConverter.ToUInt16(data, index + 2),
+                Flag = LittleEndian.ToUInt16(data, index),
+                Stride = LittleEndian.ToUInt16(data, index + 2),
             };
 
-            var indexCount = BitConverter.ToUInt16(data, index + 4);
+            var indexCount = LittleEndian.ToUInt16(data, index + 4);
             index += 6;
 
             for (var i = 0; i < indexCount && index + 2 <= chunkEnd; i++)
             {
-                block.Indices.Add(BitConverter.ToUInt16(data, index));
+                block.Indices.Add(LittleEndian.ToUInt16(data, index));
                 index += 2;
             }
 
@@ -662,23 +662,23 @@ public static class S3DParser
             return;
         }
 
-        var blockCount = BitConverter.ToUInt32(data, index);
+        var blockCount = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < blockCount && index + 2 <= chunkEnd; b++)
         {
             var block = new S3DPrimBlock();
 
-            var primCount = BitConverter.ToUInt16(data, index);
+            var primCount = LittleEndian.ToUInt16(data, index);
             index += 2;
 
             for (var p = 0; p < primCount && index + 12 <= chunkEnd; p++)
             {
                 block.Primitives.Add(new S3DPrimitive
                 {
-                    Type = BitConverter.ToUInt32(data, index),
-                    First = BitConverter.ToUInt32(data, index + 4),
-                    Count = BitConverter.ToUInt32(data, index + 8),
+                    Type = LittleEndian.ToUInt32(data, index),
+                    First = LittleEndian.ToUInt32(data, index + 4),
+                    Count = LittleEndian.ToUInt32(data, index + 8),
                 });
                 index += 12;
             }
@@ -695,20 +695,20 @@ public static class S3DParser
             return;
         }
 
-        var materialCount = BitConverter.ToUInt32(data, index);
+        var materialCount = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint m = 0; m < materialCount && index + 16 <= chunkEnd; m++)
         {
             var mat = new S3DMaterial
             {
-                Flag = BitConverter.ToUInt32(data, index),
+                Flag = LittleEndian.ToUInt32(data, index),
                 AlphaFunc = data[index + 4],
                 DepthFunc = data[index + 5],
                 SrcBlendFactor = data[index + 6],
                 DstBlendFactor = data[index + 7],
-                AlphaThreshold = BitConverter.ToUInt16(data, index + 8),
-                MaterialClass = BitConverter.ToUInt32(data, index + 10),
+                AlphaThreshold = LittleEndian.ToUInt16(data, index + 8),
+                MaterialClass = LittleEndian.ToUInt32(data, index + 10),
                 Reserved = data[index + 14],
             };
             var textureCount = data[index + 15];
@@ -716,13 +716,13 @@ public static class S3DParser
 
             for (var t = 0; t < textureCount && index + 13 <= chunkEnd; t++)
             {
-                var textureId = BitConverter.ToUInt32(data, index);
+                var textureId = LittleEndian.ToUInt32(data, index);
                 var wrapS = data[index + 4];
                 var wrapT = data[index + 5];
                 var magFilter = data[index + 6];
                 var minFilter = data[index + 7];
-                var animRate = BitConverter.ToUInt16(data, index + 8);
-                var animMode = BitConverter.ToUInt16(data, index + 10);
+                var animRate = LittleEndian.ToUInt16(data, index + 8);
+                var animMode = LittleEndian.ToUInt16(data, index + 10);
                 var nameLen = data[index + 12];
                 var nameEnd = Math.Min(index + 13 + nameLen, chunkEnd);
                 var name = nameEnd > index + 13 ? Encoding.ASCII.GetString(data, index + 13, nameEnd - (index + 13)).TrimEnd('\0') : string.Empty;
@@ -753,12 +753,12 @@ public static class S3DParser
             return;
         }
 
-        output.FrameCount = BitConverter.ToUInt16(data, headerStart);
-        output.FrameRate = BitConverter.ToUInt16(data, headerStart + 2);
-        output.AnimMode = BitConverter.ToUInt16(data, headerStart + 4);
-        output.Flag = BitConverter.ToUInt32(data, headerStart + 6);
-        output.Displacement = BitConverter.ToSingle(data, headerStart + 10);
-        var meshCount = BitConverter.ToUInt16(data, headerStart + 14);
+        output.FrameCount = LittleEndian.ToUInt16(data, headerStart);
+        output.FrameRate = LittleEndian.ToUInt16(data, headerStart + 2);
+        output.AnimMode = LittleEndian.ToUInt16(data, headerStart + 4);
+        output.Flag = LittleEndian.ToUInt32(data, headerStart + 6);
+        output.Displacement = LittleEndian.ToSingle(data, headerStart + 10);
+        var meshCount = LittleEndian.ToUInt16(data, headerStart + 14);
 
         var index = headerStart + 16;
         for (var m = 0; m < meshCount && index + 2 <= chunkEnd; m++)
@@ -775,10 +775,10 @@ public static class S3DParser
             {
                 mesh.Frames.Add(new S3DAnimFrame
                 {
-                    VertBlock = BitConverter.ToUInt16(data, index),
-                    IndexBlock = BitConverter.ToUInt16(data, index + 2),
-                    PrimBlock = BitConverter.ToUInt16(data, index + 4),
-                    MaterialBlock = BitConverter.ToUInt16(data, index + 6),
+                    VertBlock = LittleEndian.ToUInt16(data, index),
+                    IndexBlock = LittleEndian.ToUInt16(data, index + 2),
+                    PrimBlock = LittleEndian.ToUInt16(data, index + 4),
+                    MaterialBlock = LittleEndian.ToUInt16(data, index + 6),
                 });
                 index += 8;
             }
@@ -795,13 +795,13 @@ public static class S3DParser
             return;
         }
 
-        var count = BitConverter.ToUInt32(data, index);
+        var count = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < count && index + 6 <= chunkEnd; b++)
         {
-            var meshIndex = BitConverter.ToUInt16(data, index);
-            var frameNumber = BitConverter.ToUInt16(data, index + 2);
+            var meshIndex = LittleEndian.ToUInt16(data, index);
+            var frameNumber = LittleEndian.ToUInt16(data, index + 2);
             var keyLen = data[index + 4];
             var keyEnd = Math.Min(index + 5 + keyLen, chunkEnd);
             var keyName = keyEnd > index + 5 ? Encoding.ASCII.GetString(data, index + 5, keyEnd - (index + 5)).TrimEnd('\0') : string.Empty;
@@ -836,7 +836,7 @@ public static class S3DParser
             return;
         }
 
-        var count = BitConverter.ToUInt32(data, index);
+        var count = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < count && index + 3 <= chunkEnd; b++)
@@ -844,7 +844,7 @@ public static class S3DParser
             var nameLen = data[index];
             var nameEnd = Math.Min(index + 1 + nameLen, chunkEnd);
             var name = nameEnd > index + 1 ? Encoding.ASCII.GetString(data, index + 1, nameEnd - (index + 1)).TrimEnd('\0') : string.Empty;
-            var transformCount = BitConverter.ToUInt16(data, index + 1 + nameLen);
+            var transformCount = LittleEndian.ToUInt16(data, index + 1 + nameLen);
             index += 3 + nameLen;
 
             var block = new S3DRegPointBlock { Name = name };
@@ -854,15 +854,15 @@ public static class S3DParser
                 block.Transforms.Add(new S3DRegPointTransform
                 {
                     Translation = new Vector3(
-                        BitConverter.ToSingle(data, index),
-                        BitConverter.ToSingle(data, index + 4),
-                        BitConverter.ToSingle(data, index + 8)),
+                        LittleEndian.ToSingle(data, index),
+                        LittleEndian.ToSingle(data, index + 4),
+                        LittleEndian.ToSingle(data, index + 8)),
                     Orientation = new[]
                     {
-                        BitConverter.ToSingle(data, index + 12),
-                        BitConverter.ToSingle(data, index + 16),
-                        BitConverter.ToSingle(data, index + 20),
-                        BitConverter.ToSingle(data, index + 24),
+                        LittleEndian.ToSingle(data, index + 12),
+                        LittleEndian.ToSingle(data, index + 16),
+                        LittleEndian.ToSingle(data, index + 20),
+                        LittleEndian.ToSingle(data, index + 24),
                     },
                 });
                 index += 28;

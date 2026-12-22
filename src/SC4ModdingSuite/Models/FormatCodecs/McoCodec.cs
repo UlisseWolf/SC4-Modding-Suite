@@ -32,36 +32,36 @@ public static class McoCodec
         }
 
         data = new McoData(
-            BitConverter.ToUInt32(input, 0),
-            BitConverter.ToUInt32(input, 4),
-            BitConverter.ToUInt32(input, 8),
-            BitConverter.ToUInt32(input, 12),
-            BitConverter.ToUInt32(input, 16),
-            BitConverter.ToUInt32(input, 20),
-            BitConverter.ToUInt32(input, 24),
-            BitConverter.ToUInt32(input, 28),
-            BitConverter.ToUInt32(input, 32),
-            BitConverter.ToUInt32(input, 36),
-            BitConverter.ToUInt32(input, 40),
-            BitConverter.ToUInt32(input, 44));
+            LittleEndian.ToUInt32(input, 0),
+            LittleEndian.ToUInt32(input, 4),
+            LittleEndian.ToUInt32(input, 8),
+            LittleEndian.ToUInt32(input, 12),
+            LittleEndian.ToUInt32(input, 16),
+            LittleEndian.ToUInt32(input, 20),
+            LittleEndian.ToUInt32(input, 24),
+            LittleEndian.ToUInt32(input, 28),
+            LittleEndian.ToUInt32(input, 32),
+            LittleEndian.ToUInt32(input, 36),
+            LittleEndian.ToUInt32(input, 40),
+            LittleEndian.ToUInt32(input, 44));
         return true;
     }
 
     public static byte[] Encode(McoData data)
     {
         var result = new byte[Size];
-        BitConverter.GetBytes(data.McoType).CopyTo(result, 0);
-        BitConverter.GetBytes(data.FshType).CopyTo(result, 4);
-        BitConverter.GetBytes(data.FshGroup).CopyTo(result, 8);
-        BitConverter.GetBytes(data.FshInstance).CopyTo(result, 12);
-        BitConverter.GetBytes(data.F1BType).CopyTo(result, 16);
-        BitConverter.GetBytes(data.F1BGroup).CopyTo(result, 20);
-        BitConverter.GetBytes(data.F1BInstanceZoom1).CopyTo(result, 24);
-        BitConverter.GetBytes(data.F1BInstanceZoom2).CopyTo(result, 28);
-        BitConverter.GetBytes(data.F1BInstanceZoom3).CopyTo(result, 32);
-        BitConverter.GetBytes(data.F1BInstanceZoom4).CopyTo(result, 36);
-        BitConverter.GetBytes(data.F1BInstanceZoom5).CopyTo(result, 40);
-        BitConverter.GetBytes(data.FrameCount).CopyTo(result, 44);
+        LittleEndian.GetBytes(data.McoType).CopyTo(result, 0);
+        LittleEndian.GetBytes(data.FshType).CopyTo(result, 4);
+        LittleEndian.GetBytes(data.FshGroup).CopyTo(result, 8);
+        LittleEndian.GetBytes(data.FshInstance).CopyTo(result, 12);
+        LittleEndian.GetBytes(data.F1BType).CopyTo(result, 16);
+        LittleEndian.GetBytes(data.F1BGroup).CopyTo(result, 20);
+        LittleEndian.GetBytes(data.F1BInstanceZoom1).CopyTo(result, 24);
+        LittleEndian.GetBytes(data.F1BInstanceZoom2).CopyTo(result, 28);
+        LittleEndian.GetBytes(data.F1BInstanceZoom3).CopyTo(result, 32);
+        LittleEndian.GetBytes(data.F1BInstanceZoom4).CopyTo(result, 36);
+        LittleEndian.GetBytes(data.F1BInstanceZoom5).CopyTo(result, 40);
+        LittleEndian.GetBytes(data.FrameCount).CopyTo(result, 44);
         return result;
     }
 }

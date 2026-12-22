@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using csDBPF;
+using SC4ModdingSuite.Models;
 
 namespace SC4ModdingSuite.ViewModels;
 
@@ -20,7 +21,6 @@ namespace SC4ModdingSuite.ViewModels;
 /// </summary>
 public sealed class XmlGenDialogViewModel : ViewModelBase
 {
-    private const uint XmlEntryTypeId = 0x88777602;
     private const uint ExemplarTypePropertyId = 0x10;
     private const uint OccupantSizePropertyId = 0x27812810;
     private const uint ResourceKeyType1PropertyId = 0x27812821;
@@ -185,7 +185,7 @@ public sealed class XmlGenDialogViewModel : ViewModelBase
             sb.Append("</SC4PLUGINDESC>");
 
             var bytes = Encoding.UTF8.GetBytes(sb.ToString());
-            var tgi = new TGI(XmlEntryTypeId, exemplar.TGI.GroupID, exemplar.TGI.InstanceID);
+            var tgi = TgiFactory.Exact(EntryTypeIds.Xml, exemplar.TGI.GroupID, exemplar.TGI.InstanceID);
             var newEntry = _document.Service.AddNewEntryRaw(tgi, bytes);
             if (newEntry is null)
             {
@@ -194,7 +194,7 @@ public sealed class XmlGenDialogViewModel : ViewModelBase
             }
 
             _document.ReloadEntries();
-            StatusMessage = $"SC4PLUGINDESC XML added as entry 0x{XmlEntryTypeId:X8}/{exemplar.TGI.GroupID:X8}/{exemplar.TGI.InstanceID:X8} (remember to save the package).";
+            StatusMessage = $"SC4PLUGINDESC XML added as entry 0x{EntryTypeIds.Xml:X8}/{exemplar.TGI.GroupID:X8}/{exemplar.TGI.InstanceID:X8} (remember to save the package).";
         }
         catch (Exception ex)
         {

@@ -75,12 +75,12 @@ public static class ExemplarBinaryParser
 
         var result = new ParsedExemplar
         {
-            ParentCohort = (BitConverter.ToUInt32(data, 8), BitConverter.ToUInt32(data, 12), BitConverter.ToUInt32(data, 16)),
+            ParentCohort = (LittleEndian.ToUInt32(data, 8), LittleEndian.ToUInt32(data, 12), LittleEndian.ToUInt32(data, 16)),
         };
 
         try
         {
-            var propCount = BitConverter.ToUInt32(data, 20);
+            var propCount = LittleEndian.ToUInt32(data, 20);
             var offset = 24;
 
             for (uint i = 0; i < propCount; i++)
@@ -90,11 +90,11 @@ public static class ExemplarBinaryParser
                     return result with { Error = $"Property {i}: header runs past end of file at offset 0x{offset:X}." };
                 }
 
-                var id = BitConverter.ToUInt32(data, offset);
+                var id = LittleEndian.ToUInt32(data, offset);
                 offset += 4;
-                var rawType = BitConverter.ToUInt16(data, offset);
+                var rawType = LittleEndian.ToUInt16(data, offset);
                 offset += 2;
-                var arrayFlag = BitConverter.ToUInt16(data, offset);
+                var arrayFlag = LittleEndian.ToUInt16(data, offset);
                 offset += 2;
 
                 object[] values;
@@ -104,7 +104,7 @@ public static class ExemplarBinaryParser
                 {
                     case 0x300: // Uint32
                         dataType = DBPFProperty.PropertyDataType.UINT32;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => BitConverter.ToUInt32(b), out values, out var e1))
+                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => LittleEndian.ToUInt32(b), out values, out var e1))
                         {
                             return result with { Error = $"Property {i} (ID 0x{id:X8}): {e1}" };
                         }
@@ -113,7 +113,7 @@ public static class ExemplarBinaryParser
 
                     case 0x700: // Sint32
                         dataType = DBPFProperty.PropertyDataType.SINT32;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => BitConverter.ToInt32(b), out values, out var e2))
+                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => LittleEndian.ToInt32(b), out values, out var e2))
                         {
                             return result with { Error = $"Property {i} (ID 0x{id:X8}): {e2}" };
                         }
@@ -122,7 +122,7 @@ public static class ExemplarBinaryParser
 
                     case 0x900: // Float32
                         dataType = DBPFProperty.PropertyDataType.FLOAT32;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => BitConverter.ToSingle(b), out values, out var e3))
+                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => LittleEndian.ToSingle(b), out values, out var e3))
                         {
                             return result with { Error = $"Property {i} (ID 0x{id:X8}): {e3}" };
                         }
@@ -131,7 +131,7 @@ public static class ExemplarBinaryParser
 
                     case 0x200: // Uint16
                         dataType = DBPFProperty.PropertyDataType.UINT16;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 2, b => BitConverter.ToUInt16(b), out values, out var e7))
+                        if (!TryReadNumeric(data, ref offset, arrayFlag, 2, b => LittleEndian.ToUInt16(b), out values, out var e7))
                         {
                             return result with { Error = $"Property {i} (ID 0x{id:X8}): {e7}" };
                         }
@@ -158,7 +158,7 @@ public static class ExemplarBinaryParser
 
                     case 0x800: // Sint64
                         dataType = DBPFProperty.PropertyDataType.SINT64;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 8, b => BitConverter.ToInt64(b), out values, out var e6))
+                        if (!TryReadNumeric(data, ref offset, arrayFlag, 8, b => LittleEndian.ToInt64(b), out values, out var e6))
                         {
                             return result with { Error = $"Property {i} (ID 0x{id:X8}): {e6}" };
                         }
@@ -173,7 +173,7 @@ public static class ExemplarBinaryParser
                         }
 
                         offset += 1; // rep byte, unused for strings
-                        var length = BitConverter.ToUInt32(data, offset);
+                        var length = LittleEndian.ToUInt32(data, offset);
                         offset += 4;
                         if (offset + length > data.Length)
                         {
@@ -237,7 +237,7 @@ public static class ExemplarBinaryParser
             }
 
             offset += 1;
-            var rep = BitConverter.ToUInt16(data, offset);
+            var rep = LittleEndian.ToUInt16(data, offset);
             offset += 2;
             offset += 2;
 

@@ -78,7 +78,7 @@ public static class EntryDescriber
     /// </summary>
     private static void DescribeUnstructured(StringBuilder sb, DBPFEntry entry)
     {
-        if (entry.TGI.TypeID == 0x5AD0E817)
+        if (entry.TGI.TypeID == EntryTypeIds.S3D)
         {
             sb.AppendLine("--- S3D (3D model) ---");
             sb.AppendLine("See the 3D viewer in the preview panel.");

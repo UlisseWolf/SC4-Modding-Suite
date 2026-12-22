@@ -112,7 +112,7 @@ public sealed class CloneDialogViewModel : ViewModelBase
                     group += groupInc;
                     instance += instanceInc;
 
-                    var newEntry = _document.Service.AddEntryFromClipboard(typeName, new TGI(type, group, instance), bytes);
+                    var newEntry = _document.Service.AddEntryFromClipboard(typeName, TgiFactory.Exact(type, group, instance), bytes);
                     if (newEntry is not null)
                     {
                         created++;

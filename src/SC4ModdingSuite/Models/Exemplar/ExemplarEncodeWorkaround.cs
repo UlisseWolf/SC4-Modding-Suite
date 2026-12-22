@@ -80,10 +80,10 @@ public static class ExemplarEncodeWorkaround
 
         var bytes = new List<byte>();
         bytes.AddRange(id.ToBytes(true));
-        bytes.AddRange(BitConverter.GetBytes(parent.Type));
-        bytes.AddRange(BitConverter.GetBytes(parent.Group));
-        bytes.AddRange(BitConverter.GetBytes(parent.Instance));
-        bytes.AddRange(BitConverter.GetBytes(exemplar.ListOfProperties.Count));
+        bytes.AddRange(LittleEndian.GetBytes(parent.Type));
+        bytes.AddRange(LittleEndian.GetBytes(parent.Group));
+        bytes.AddRange(LittleEndian.GetBytes(parent.Instance));
+        bytes.AddRange(LittleEndian.GetBytes(exemplar.ListOfProperties.Count));
         foreach (var property in exemplar.ListOfProperties.Values)
         {
             bytes.AddRange(EncodeProperty(property));
@@ -145,7 +145,7 @@ public static class ExemplarEncodeWorkaround
                 && (raw[0] == (byte)'E' || raw[0] == (byte)'C')
                 && raw[1] == (byte)'Q' && raw[2] == (byte)'Z' && raw[3] == (byte)'B')
             {
-                return (BitConverter.ToUInt32(raw, 8), BitConverter.ToUInt32(raw, 12), BitConverter.ToUInt32(raw, 16));
+                return (LittleEndian.ToUInt32(raw, 8), LittleEndian.ToUInt32(raw, 12), LittleEndian.ToUInt32(raw, 16));
             }
         }
         catch
@@ -173,11 +173,11 @@ public static class ExemplarEncodeWorkaround
         var textBytes = text.ToBytes(true);
 
         var bytes = new List<byte>();
-        bytes.AddRange(BitConverter.GetBytes(property.ID));
-        bytes.AddRange(BitConverter.GetBytes((ushort)property.DataType));
-        bytes.AddRange(BitConverter.GetBytes((ushort)0x80));
+        bytes.AddRange(LittleEndian.GetBytes(property.ID));
+        bytes.AddRange(LittleEndian.GetBytes((ushort)property.DataType));
+        bytes.AddRange(LittleEndian.GetBytes((ushort)0x80));
         bytes.Add(0);
-        bytes.AddRange(BitConverter.GetBytes((uint)textBytes.Length));
+        bytes.AddRange(LittleEndian.GetBytes((uint)textBytes.Length));
         bytes.AddRange(textBytes);
         return bytes.ToArray();
     }

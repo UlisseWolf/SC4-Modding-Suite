@@ -143,7 +143,7 @@ public sealed class DirectoryDialogViewModel : ViewModelBase
             var group = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(4, 4));
             var instance = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(8, 4));
             var size = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(12, 4));
-            records.Add((new TGI(type, group, instance), size));
+            records.Add((TgiFactory.Exact(type, group, instance), size));
         }
 
         return records;

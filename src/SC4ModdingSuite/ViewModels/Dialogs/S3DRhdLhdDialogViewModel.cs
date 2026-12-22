@@ -35,7 +35,7 @@ public sealed class S3DRhdLhdDialogViewModel : ViewModelBase
     }
 
     private static bool IsEligible(DBPFEntry e) =>
-        e.TGI.TypeID == 0x5AD0E817 && S3DRhdLhdConverter.RotationSlot(e.TGI.InstanceID) is not null;
+        e.TGI.TypeID == EntryTypeIds.S3D && S3DRhdLhdConverter.RotationSlot(e.TGI.InstanceID) is not null;
 
     private string _offsetXText = "0";
     public string OffsetXText { get => _offsetXText; set => SetField(ref _offsetXText, value); }
@@ -77,15 +77,7 @@ public sealed class S3DRhdLhdDialogViewModel : ViewModelBase
                 var slot = S3DRhdLhdConverter.RotationSlot(entry.TGI.InstanceID)!.Value;
                 S3DRhdLhdConverter.Convert(model, dx, dz, slot, RenameRhdToLhd);
 
-                var newEntry = _document.Service.ReplaceEntryBytes(entry, S3DWriter.Encode(model));
-                try
-                {
-                    _document.Service.SetEntryCompression(newEntry, false);
-                }
-                catch
-                {
-                    // Not fatal - the converted bytes are already stored correctly.
-                }
+                _document.Service.ReplaceEntryBytes(entry, S3DWriter.Encode(model));
 
                 converted++;
             }

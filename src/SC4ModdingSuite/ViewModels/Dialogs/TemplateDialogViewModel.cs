@@ -54,7 +54,7 @@ public sealed class TemplateDialogViewModel : ViewModelBase
             // Random Instance so inserting the same template twice (or into a file that
             // already has an entry at Instance 0) never produces a duplicate TGI.
             var instance = TgiGenerator.GenerateRandomId();
-            var tgi = new TGI(SelectedTemplate.Tgi.TypeID, SelectedTemplate.Tgi.GroupID, instance);
+            var tgi = TgiFactory.Exact(SelectedTemplate.Tgi.TypeID, SelectedTemplate.Tgi.GroupID, instance);
             var entry = _document.Service.AddNewEntryRaw(tgi, SelectedTemplate.Bytes);
 
             if (entry is null)

@@ -297,21 +297,9 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void LoadT21EditorForSelectedEntry()
     {
-        T21Objects.Clear();
-        SelectedT21Object = null;
-        T21Status = string.Empty;
-        ResetT21TogglesTo(false);
-
+        ResetT21Form();
         if (SelectedEntry?.Entry is not DBPFEntryEXMP exemplar)
         {
-            T21Name = "Untitled";
-            T21IidHex = "0x00000000";
-            T21NoLotConfig = false;
-            T21TileIidHex = "0x00000000";
-            T21MinSlopeText = "0";
-            T21MaxSlopeText = "64";
-            T21PatternSizeIs3 = false;
-            T21FlipsSelected = T21Constants.FlipOptions[0];
             return;
         }
 
@@ -320,10 +308,10 @@ public sealed partial class MainWindowViewModel
         // property says.
         T21IidHex = $"0x{exemplar.TGI.InstanceID:X8}";
 
-        byte[]? rawBytes;
+        ParsedExemplar parsed;
         try
         {
-            rawBytes = RawEntryBytes.GetDecompressed(exemplar);
+            parsed = ExemplarBinaryParser.Parse(RawEntryBytes.GetDecompressed(exemplar));
         }
         catch (Exception ex)
         {
@@ -331,116 +319,100 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        var parsed = ExemplarBinaryParser.Parse(rawBytes);
         if (!parsed.IsWellFormed)
         {
             // Not (yet) a well-formed Exemplar this parser can make sense of - leave the
-            // form at its blank/default state so the person can still fill it in and SAVE
-            // to build a brand-new T21 from scratch, same as Jondor's own initData() does
-            // for any exemplar that isn't already ExemplarType 0x21.
-            T21Name = "Untitled";
-            T21NoLotConfig = false;
-            T21TileIidHex = "0x00000000";
-            T21MinSlopeText = "0";
-            T21MaxSlopeText = "64";
-            T21PatternSizeIs3 = false;
-            T21FlipsSelected = T21Constants.FlipOptions[0];
+            // form blank so the person can still fill it in and SAVE to build a brand-new
+            // T21 from scratch, same as Jondor's own initData() does for any exemplar that
+            // isn't already ExemplarType 0x21.
             return;
         }
 
-        long[]? FindLongs(uint id) => parsed.Properties
-            .FirstOrDefault(p => p.Id == id)?.Values
-            .Select(Convert.ToInt64)
-            .ToArray();
-
-        string? FindString(uint id) => parsed.Properties.FirstOrDefault(p => p.Id == id)?.Values.FirstOrDefault() as string;
-
-        var typeValues = FindLongs(T21Constants.ExemplarTypeProp);
-        if (typeValues is not { Length: > 0 } || typeValues[0] != 0x21)
+        if (T21Numbers(parsed, T21Constants.ExemplarTypeProp).FirstOrDefault() != T21Constants.T21ExemplarType)
         {
-            // Not a well-formed T21 (ExemplarType != 0x21, e.g. a blank/template entry
-            // just inserted into this group by mistake) - same blank-form reset as above.
-            T21Name = "Untitled";
-            T21NoLotConfig = false;
-            T21TileIidHex = "0x00000000";
-            T21MinSlopeText = "0";
-            T21MaxSlopeText = "64";
-            T21PatternSizeIs3 = false;
-            T21FlipsSelected = T21Constants.FlipOptions[0];
+            // E.g. a blank/template entry just inserted into this group by mistake.
             T21Status = "This entry's ExemplarType isn't 0x21 (T21) - showing a blank form; SAVE will turn it into a proper T21.";
             return;
         }
 
-        T21Name = FindString(T21Constants.ExemplarName) ?? "Untitled";
+        LoadT21Fields(parsed);
+        LoadT21Toggles(parsed);
+        LoadT21Objects(parsed);
+        T21Status = $"Loaded {T21Objects.Count} lot object(s).";
+    }
 
-        // Jondor's own heuristic for "this T21 only cancels/overrides the tile's default
-        // config and carries no lot config of its own": fewer than 13 properties total
-        // (Type/Name/IID/Version + at least one of everything else would be well over 13).
-        T21NoLotConfig = parsed.Properties.Count < 13;
+    private void ResetT21Form()
+    {
+        T21Objects.Clear();
+        SelectedT21Object = null;
+        T21Status = string.Empty;
+        ResetT21TogglesTo(false);
 
-        var tile = FindLongs(T21Constants.TileIid);
-        T21TileIidHex = tile is { Length: > 0 } ? $"0x{(uint)tile[0]:X8}" : "0x00000000";
+        T21Name = "Untitled";
+        T21IidHex = "0x00000000";
+        T21NoLotConfig = false;
+        T21TileIidHex = "0x00000000";
+        T21MinSlopeText = "0";
+        T21MaxSlopeText = "64";
+        T21PatternSizeIs3 = false;
+        T21FlipsSelected = T21Constants.FlipOptions[0];
+    }
 
-        var minSlope = parsed.Properties.FirstOrDefault(p => p.Id == T21Constants.MinSlope)?.Values.FirstOrDefault();
-        T21MinSlopeText = minSlope is float f1 ? f1.ToString(CultureInfo.InvariantCulture) : "0";
+    /// <summary>A property's values as numbers; empty if the exemplar doesn't have it.</summary>
+    private static long[] T21Numbers(ParsedExemplar parsed, uint id) =>
+        parsed.Properties.FirstOrDefault(p => p.Id == id)?.Values.Select(Convert.ToInt64).ToArray() ?? Array.Empty<long>();
 
-        var maxSlope = parsed.Properties.FirstOrDefault(p => p.Id == T21Constants.MaxSlope)?.Values.FirstOrDefault();
-        T21MaxSlopeText = maxSlope is float f2 ? f2.ToString(CultureInfo.InvariantCulture) : "64";
+    private static object? T21FirstValue(ParsedExemplar parsed, uint id) =>
+        parsed.Properties.FirstOrDefault(p => p.Id == id)?.Values.FirstOrDefault();
 
-        var patternSize = FindLongs(T21Constants.PatternSize);
-        T21PatternSizeIs3 = patternSize is { Length: > 0 } && patternSize[0] == 3;
+    private void LoadT21Fields(ParsedExemplar parsed)
+    {
+        T21Name = T21FirstValue(parsed, T21Constants.ExemplarName) as string ?? "Untitled";
+        T21NoLotConfig = parsed.Properties.Count < T21Constants.FewestPropertiesWithLotConfig;
+        T21TileIidHex = $"0x{(uint)T21Numbers(parsed, T21Constants.TileIid).FirstOrDefault():X8}";
+        T21MinSlopeText = SlopeText(T21Constants.MinSlope, "0");
+        T21MaxSlopeText = SlopeText(T21Constants.MaxSlope, "64");
+        T21PatternSizeIs3 = T21Numbers(parsed, T21Constants.PatternSize).FirstOrDefault() == 3;
 
-        var pattern = FindLongs(T21Constants.Pattern);
-        if (pattern is { Length: >= 4 })
+        var flips = T21Numbers(parsed, T21Constants.Flips).FirstOrDefault();
+        T21FlipsSelected = T21Constants.FlipOptions[flips >= 0 && flips < T21Constants.FlipOptions.Count ? (int)flips : 0];
+
+        string SlopeText(uint id, string missing) =>
+            T21FirstValue(parsed, id) is float slope ? slope.ToString(CultureInfo.InvariantCulture) : missing;
+    }
+
+    private void LoadT21Toggles(ParsedExemplar parsed)
+    {
+        var pattern = T21Numbers(parsed, T21Constants.Pattern);
+        if (pattern.Length >= 4)
         {
-            for (var group = 0; group < 4; group++)
+            foreach (var toggle in T21PatternToggles)
             {
-                for (var bit = 0; bit < 4; bit++)
-                {
-                    var index = 4 * group + bit;
-                    T21PatternToggles[index].IsSelected = ((pattern[group] >> bit) & 1) != 0;
-                }
+                toggle.IsSelected = ((pattern[toggle.Code / 4] >> (toggle.Code % 4)) & 1) != 0;
             }
         }
 
-        var zones = FindLongs(T21Constants.Zones);
-        if (zones is not null)
+        SelectT21Codes(T21ZoneToggles, T21Numbers(parsed, T21Constants.Zones));
+        SelectT21Codes(T21WealthToggles, T21Numbers(parsed, T21Constants.Wealths));
+
+        var rotations = T21Numbers(parsed, T21Constants.Rots).FirstOrDefault();
+        foreach (var toggle in T21RotationToggles)
         {
-            foreach (var zone in zones)
-            {
-                if (zone is >= 0 and < 16)
-                {
-                    T21ZoneToggles[(int)zone].IsSelected = true;
-                }
-            }
+            toggle.IsSelected = ((rotations >> toggle.Code) & 1) != 0;
         }
+    }
 
-        var wealths = FindLongs(T21Constants.Wealths);
-        if (wealths is not null)
+    private static void SelectT21Codes(IReadOnlyList<T21ToggleViewModel> toggles, long[] codes)
+    {
+        foreach (var code in codes.Where(c => c >= 0 && c < toggles.Count))
         {
-            foreach (var wealth in wealths)
-            {
-                if (wealth is >= 0 and < 4)
-                {
-                    T21WealthToggles[(int)wealth].IsSelected = true;
-                }
-            }
+            toggles[(int)code].IsSelected = true;
         }
+    }
 
-        var flips = FindLongs(T21Constants.Flips);
-        var flipsIndex = flips is { Length: > 0 } ? (int)flips[0] : 0;
-        T21FlipsSelected = flipsIndex is >= 0 and < 3 ? T21Constants.FlipOptions[flipsIndex] : T21Constants.FlipOptions[0];
-
-        var rots = FindLongs(T21Constants.Rots);
-        var rotsMask = rots is { Length: > 0 } ? rots[0] : 0;
-        for (var bit = 0; bit < 4; bit++)
-        {
-            T21RotationToggles[bit].IsSelected = ((rotsMask >> bit) & 1) != 0;
-        }
-
-        foreach (var property in parsed.Properties
-                     .Where(p => p.Id >= T21Constants.ObjectsBase)
-                     .OrderBy(p => p.Id))
+    private void LoadT21Objects(ParsedExemplar parsed)
+    {
+        foreach (var property in parsed.Properties.Where(p => p.Id >= T21Constants.ObjectsBase).OrderBy(p => p.Id))
         {
             var values = property.Values.Select(Convert.ToInt64).ToArray();
             if (values.Length < 12 || (values[0] != 0x1L && values[0] != 0x4L))
@@ -450,8 +422,6 @@ public sealed partial class MainWindowViewModel
 
             T21Objects.Add(T21ObjectRowViewModel.FromRawValues(values));
         }
-
-        T21Status = $"Loaded {T21Objects.Count} lot object(s).";
     }
 
     private void ResetT21TogglesTo(bool value)
@@ -559,7 +529,7 @@ public sealed partial class MainWindowViewModel
 
         var properties = new List<DBPFProperty>
         {
-            NewLong(T21Constants.ExemplarTypeProp, DBPFProperty.PropertyDataType.UINT32, 0x21L),
+            NewLong(T21Constants.ExemplarTypeProp, DBPFProperty.PropertyDataType.UINT32, T21Constants.T21ExemplarType),
             new DBPFPropertyString(T21Name, DBPF.Encoding.Binary) { ID = T21Constants.ExemplarName },
             NewLong(T21Constants.ExemplarId, DBPFProperty.PropertyDataType.UINT32, newInstance),
             NewLong(T21Constants.Version, DBPFProperty.PropertyDataType.UINT8, 2L),
@@ -567,54 +537,7 @@ public sealed partial class MainWindowViewModel
 
         if (!T21NoLotConfig)
         {
-            properties.Add(NewLong(T21Constants.TileIid, DBPFProperty.PropertyDataType.UINT32, tileIid));
-            properties.Add(new DBPFPropertyFloat(new[] { minSlope }, DBPF.Encoding.Binary) { ID = T21Constants.MinSlope });
-            properties.Add(new DBPFPropertyFloat(new[] { maxSlope }, DBPF.Encoding.Binary) { ID = T21Constants.MaxSlope });
-            properties.Add(NewLong(T21Constants.PatternSize, DBPFProperty.PropertyDataType.UINT8, T21PatternSizeIs3 ? 3L : 4L));
-
-            var pattern = new long[4];
-            foreach (var toggle in T21PatternToggles.Where(t => t.IsSelected))
-            {
-                pattern[toggle.Code / 4] |= 1L << (toggle.Code % 4);
-            }
-
-            properties.Add(NewLong(T21Constants.Pattern, DBPFProperty.PropertyDataType.UINT8, pattern));
-
-            var zones = T21ZoneToggles.Where(t => t.IsSelected).Select(t => (long)t.Code).ToArray();
-            if (zones.Length == 0)
-            {
-                zones = new[] { 0L };
-                T21ZoneToggles[0].IsSelected = true;
-            }
-
-            properties.Add(NewLong(T21Constants.Zones, DBPFProperty.PropertyDataType.UINT8, zones));
-
-            var wealths = T21WealthToggles.Where(t => t.IsSelected).Select(t => (long)t.Code).ToArray();
-            if (wealths.Length == 0)
-            {
-                wealths = new[] { 0L };
-                T21WealthToggles[0].IsSelected = true;
-            }
-
-            properties.Add(NewLong(T21Constants.Wealths, DBPFProperty.PropertyDataType.UINT8, wealths));
-
-            var flipsIndex = Math.Max(0, T21Constants.FlipOptions.ToList().IndexOf(T21FlipsSelected));
-            properties.Add(NewLong(T21Constants.Flips, DBPFProperty.PropertyDataType.UINT8, flipsIndex));
-
-            long rotsMask = 0;
-            foreach (var toggle in T21RotationToggles.Where(t => t.IsSelected))
-            {
-                rotsMask |= 1L << toggle.Code;
-            }
-
-            properties.Add(NewLong(T21Constants.Rots, DBPFProperty.PropertyDataType.UINT8, rotsMask));
-
-            var objectId = T21Constants.ObjectsBase;
-            foreach (var row in T21Objects)
-            {
-                properties.Add(NewLong(objectId, DBPFProperty.PropertyDataType.UINT32, row.ToRawValues()));
-                objectId++;
-            }
+            AddT21LotConfig(properties, tileIid, minSlope, maxSlope);
         }
 
         try
@@ -632,6 +555,55 @@ public sealed partial class MainWindowViewModel
 
         T21Status = $"Saved ({T21Objects.Count} lot object(s)). Remember to save the file.";
         StatusMessage = $"T21 '{T21Name}' saved (remember to save the file).";
+    }
+
+    /// <summary>Every property that "no lot config" leaves out.</summary>
+    private void AddT21LotConfig(List<DBPFProperty> properties, uint tileIid, float minSlope, float maxSlope)
+    {
+        properties.Add(NewLong(T21Constants.TileIid, DBPFProperty.PropertyDataType.UINT32, tileIid));
+        properties.Add(new DBPFPropertyFloat(new[] { minSlope }, DBPF.Encoding.Binary) { ID = T21Constants.MinSlope });
+        properties.Add(new DBPFPropertyFloat(new[] { maxSlope }, DBPF.Encoding.Binary) { ID = T21Constants.MaxSlope });
+        properties.Add(NewLong(T21Constants.PatternSize, DBPFProperty.PropertyDataType.UINT8, T21PatternSizeIs3 ? 3L : 4L));
+
+        var pattern = new long[4];
+        foreach (var toggle in T21PatternToggles.Where(t => t.IsSelected))
+        {
+            pattern[toggle.Code / 4] |= 1L << (toggle.Code % 4);
+        }
+
+        properties.Add(NewLong(T21Constants.Pattern, DBPFProperty.PropertyDataType.UINT8, pattern));
+
+        properties.Add(NewLong(T21Constants.Zones, DBPFProperty.PropertyDataType.UINT8, SelectedT21Codes(T21ZoneToggles)));
+        properties.Add(NewLong(T21Constants.Wealths, DBPFProperty.PropertyDataType.UINT8, SelectedT21Codes(T21WealthToggles)));
+
+        var flipsIndex = Math.Max(0, T21Constants.FlipOptions.ToList().IndexOf(T21FlipsSelected));
+        properties.Add(NewLong(T21Constants.Flips, DBPFProperty.PropertyDataType.UINT8, flipsIndex));
+
+        long rotsMask = 0;
+        foreach (var toggle in T21RotationToggles.Where(t => t.IsSelected))
+        {
+            rotsMask |= 1L << toggle.Code;
+        }
+
+        properties.Add(NewLong(T21Constants.Rots, DBPFProperty.PropertyDataType.UINT8, rotsMask));
+
+        var objectId = T21Constants.ObjectsBase;
+        foreach (var row in T21Objects)
+        {
+            properties.Add(NewLong(objectId, DBPFProperty.PropertyDataType.UINT32, row.ToRawValues()));
+            objectId++;
+        }
+    }
+
+    /// <summary>The selected codes. The property can't be empty: with none selected, the first one is.</summary>
+    private static long[] SelectedT21Codes(IReadOnlyList<T21ToggleViewModel> toggles)
+    {
+        if (!toggles.Any(t => t.IsSelected))
+        {
+            toggles[0].IsSelected = true;
+        }
+
+        return toggles.Where(t => t.IsSelected).Select(t => (long)t.Code).ToArray();
     }
 
     private static DBPFPropertyLong NewLong(uint id, DBPFProperty.PropertyDataType type, long value) =>
