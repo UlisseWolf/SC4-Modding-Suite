@@ -74,8 +74,8 @@ Work from the repository root. Paths such as `Models/` below are relative to
 - **Keep the protection of the game's own files.** `SimCity_1.dat` to `SimCity_5.dat` and
   `SimCityLocale.dat` open normally but are never saved in place
   (`Models/Dbpf/ProtectedFileNames.cs`). Do not weaken this check or add a save path that
-  goes around it. Only `DbpfService.Save()` enforces it today: *Save As* and the MCP write
-  tools do not, so never give them one of these files as the target.
+  goes around it. Every method that
+  writes a package calls `ProtectedFileNames.ThrowIfReplacing` first.
 - **Write packages only through `DbpfWriter`** (normally via `DbpfService`), which writes
   a temporary file first and then replaces the target. The one
   exception is `RadioStationPack.WritePack`, which creates new radio packs the same way.
