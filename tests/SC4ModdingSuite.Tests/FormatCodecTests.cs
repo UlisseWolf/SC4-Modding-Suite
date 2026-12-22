@@ -85,6 +85,8 @@ public sealed class FormatCodecTests
             exemplar.AddOrUpdateProperty(new DBPFPropertyFloat(new[] { 15.997f, 43.5f, 20.25f }, DBPF.Encoding.Binary) { ID = 0x27812810 });
             exemplar.AddOrUpdateProperty(new DBPFPropertyString("Fish & \"Chips\"", DBPF.Encoding.Binary) { ID = 0x20 });
 
+            ExemplarEncodeWorkaround.Encode(exemplar, compress: false);
+
             var xml = System.Xml.Linq.XDocument.Parse(PluginDescriptionXml.Generate(exemplar, null));
 
             var dimensions = Assert.Single(xml.Descendants("DIMENSIONS"));
