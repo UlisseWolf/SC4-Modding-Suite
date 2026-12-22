@@ -320,8 +320,13 @@ brand-new Exemplar with properties:
 Binary-encoding case this app uses, fixing all three - round-trip tested: build a property,
 encode, re-decode with `ExemplarBinaryParser`, confirm the value survives exactly, for both
 a normal Exemplar and a genuinely empty one. `DbpfService`/`T21LhdConverter` (the GUI's own
-property-editing/compress-toggle/T21-mirroring features) use the same fix, since all three
+property-editing/T21-mirroring features) use the same fix, since all three
 bugs are just as reachable there as from `write_exemplars`.
+
+Changing an exemplar's compression (`DbpfService.SetEntryCompression`) doesn't decode it at
+all: only its existing bytes are compressed or decompressed. After decoding a *text* exemplar,
+csDBPF tries to load `new_properties.xml` from a folder on its author's PC and throws, and
+bytes it can't read would be lost.
 
 ### Not yet covered
 
