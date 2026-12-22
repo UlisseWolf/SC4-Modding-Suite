@@ -276,8 +276,12 @@ public static class ExemplarBinaryParser
         @"^0x(?<id>[0-9a-fA-F]{1,8}):\{""(?<name>.*?)""\}=(?<type>\w+):(?<count>\d+):\{(?<values>.*)\}$",
         RegexOptions.CultureInvariant);
 
+    // ParentCohort=Key:{Group,Instance,Type} - not the Type, Group, Instance order of the
+    // binary header. Verified in the disassembly of SimCity 4.exe 1.1.641: the "Key:{" reader
+    // (0x0067DFD0) stores the three numbers, in this order, at offsets +4, +8 and +0 of the
+    // resource key, whose layout is type, group, instance (gzcom-dll, cGZPersistResourceKey).
     private static readonly Regex TextParentCohort = new(
-        @"^ParentCohort=Key:\{0x(?<t>[0-9a-fA-F]+),0x(?<g>[0-9a-fA-F]+),0x(?<i>[0-9a-fA-F]+)\}$",
+        @"^ParentCohort=Key:\{0x(?<g>[0-9a-fA-F]+),0x(?<i>[0-9a-fA-F]+),0x(?<t>[0-9a-fA-F]+)\}$",
         RegexOptions.CultureInvariant);
 
     /// <summary>Text-format (EQZT/CQZT) Exemplar/Cohort - see the class remarks.</summary>
