@@ -685,8 +685,9 @@ public sealed partial class MainWindowViewModel
             SavedFilters.Add(filter);
         }
 
-        _filterService.Save(new List<SavedAnalysisFilter>(SavedFilters));
-        FindStatusMessage = $"Filter \"{name}\" saved.";
+        FindStatusMessage = _filterService.Save(SavedFilters.ToList()) is { } problem
+            ? $"Filter \"{name}\" is available until the app closes, but could not be saved: {problem}"
+            : $"Filter \"{name}\" saved.";
     }
 
     private void LoadFilter()
@@ -714,6 +715,9 @@ public sealed partial class MainWindowViewModel
         }
 
         SavedFilters.Remove(filter);
-        _filterService.Save(new List<SavedAnalysisFilter>(SavedFilters));
+        if (_filterService.Save(SavedFilters.ToList()) is { } problem)
+        {
+            FindStatusMessage = $"Filter \"{filter.Name}\" will be back next time, the list could not be saved: {problem}";
+        }
     }
 }

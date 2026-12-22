@@ -101,7 +101,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             }
 
             AppOptions.ShowReadablePropertyValues = value;
-            AppOptionsService.Save(AppOptions);
+            if (AppOptionsService.Save(AppOptions) is { } problem)
+            {
+                StatusMessage = $"This choice could not be saved: {problem}";
+            }
+
             OnPropertyChanged();
             foreach (var property in Properties)
             {

@@ -49,12 +49,6 @@ public sealed partial class MainWindowViewModel
     // and a live 2D preview (UiPreviewControl) that also supports drag-to-reposition.
     // Entries in this mode are plain text (UiLegacyParser), not exemplars - a separate
     // panel from the Properties list used everywhere else, same reasoning as the LUA editor.
-    //
-    // ponytail: no image (CxImage/FSH "image=" prop) rendering in the preview - drawing a
-    // flat colored rect with the node's caption covers "does this layout fit together"
-    // without also porting an FSH-to-bitmap resolver here (S3DViewerControl.Texture already
-    // does this for S3D models; wiring the same resolver into the UI preview is a small
-    // follow-up if button/background art needs to be seen, not just placement).
     // ---------------------------------------------------------------
 
     public ObservableCollection<UiLegacyNodeViewModel> UiRootNodes { get; } = new();

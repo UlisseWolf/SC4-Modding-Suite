@@ -22,18 +22,13 @@ public partial class MergeDialog : Window
 
     private MergeDialogViewModel ViewModel => (MergeDialogViewModel)DataContext!;
 
-    private static readonly FilePickerFileType Sc4PackageFileType = new("File SC4 (DBPF)")
-    {
-        Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model", "*.sc4radio" },
-    };
-
     private async void OnAddFilesClick(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Choose .dat files to merge",
             AllowMultiple = true,
-            FileTypeFilter = new List<FilePickerFileType> { Sc4PackageFileType, FilePickerFileTypes.All },
+            FileTypeFilter = new List<FilePickerFileType> { FilePickerTypes.Packages, FilePickerFileTypes.All },
         });
 
         var paths = files.Select(f => f.TryGetLocalPath()).Where(p => p is not null).Select(p => p!);
@@ -46,7 +41,7 @@ public partial class MergeDialog : Window
         {
             Title = "Save merged package as",
             SuggestedFileName = "merged.dat",
-            FileTypeChoices = new List<FilePickerFileType> { Sc4PackageFileType, FilePickerFileTypes.All },
+            FileTypeChoices = new List<FilePickerFileType> { FilePickerTypes.Packages, FilePickerFileTypes.All },
         });
 
         var path = file?.TryGetLocalPath();

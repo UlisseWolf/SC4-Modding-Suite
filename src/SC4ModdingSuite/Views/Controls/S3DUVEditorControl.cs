@@ -337,6 +337,35 @@ public sealed class S3DUVEditorControl : Control
         var bounds = Bounds;
         context.FillRectangle(new SolidColorBrush(AvColor.Parse("#0A0A0A")), new Rect(bounds.Size));
 
+        DrawTexture(context, bounds);
+
+        var block = VertexBlock;
+        if (block is null || !block.HasUvs)
+        {
+            return;
+        }
+
+        if (IndexBlock is { } indices)
+        {
+            DrawTriangleEdges(context, block, indices);
+        }
+
+        const double half = 4;
+        for (var i = 0; i < block.Uvs.Count; i++)
+        {
+            var p = PointFor(block.Uvs[i]);
+            var brush = i == SelectedIndex || _selected.Contains(i) ? SelectedPointBrush : PointBrush;
+            context.FillRectangle(brush, new Rect(p.X - half, p.Y - half, half * 2, half * 2));
+        }
+
+        if (_rubberBandStart is { } start && _rubberBandCurrent is { } current)
+        {
+            DrawRubberBand(context, new Rect(start, current));
+        }
+    }
+
+    private void DrawTexture(DrawingContext context, Rect bounds)
+    {
         if (Texture is { } tex)
         {
             if (_bitmapCacheSource != tex)
@@ -351,53 +380,38 @@ public sealed class S3DUVEditorControl : Control
                 context.DrawImage(bmp, new Rect(bmp.Size), new Rect(bounds.Size));
             }
         }
+    }
 
-        var block = VertexBlock;
-        if (block is null || !block.HasUvs)
+    private void DrawTriangleEdges(DrawingContext context, S3DVertexBlock block, S3DIndexBlock indices)
+    {
+        for (var i = 0; i + 2 < indices.Indices.Count; i += 3)
         {
-            return;
-        }
-
-        if (IndexBlock is { } indices)
-        {
-            for (var i = 0; i + 2 < indices.Indices.Count; i += 3)
+            var t1 = indices.Indices[i];
+            var t2 = indices.Indices[i + 1];
+            var t3 = indices.Indices[i + 2];
+            if (t1 >= block.Uvs.Count || t2 >= block.Uvs.Count || t3 >= block.Uvs.Count)
             {
-                var t1 = indices.Indices[i];
-                var t2 = indices.Indices[i + 1];
-                var t3 = indices.Indices[i + 2];
-                if (t1 >= block.Uvs.Count || t2 >= block.Uvs.Count || t3 >= block.Uvs.Count)
-                {
-                    continue;
-                }
-
-                var p1 = PointFor(block.Uvs[t1]);
-                var p2 = PointFor(block.Uvs[t2]);
-                var p3 = PointFor(block.Uvs[t3]);
-                context.DrawLine(EdgePen, p1, p2);
-                context.DrawLine(EdgePen, p2, p3);
-                context.DrawLine(EdgePen, p3, p1);
+                continue;
             }
-        }
 
-        const double half = 4;
-        for (var i = 0; i < block.Uvs.Count; i++)
-        {
-            var p = PointFor(block.Uvs[i]);
-            var brush = i == SelectedIndex || _selected.Contains(i) ? SelectedPointBrush : PointBrush;
-            context.FillRectangle(brush, new Rect(p.X - half, p.Y - half, half * 2, half * 2));
+            var p1 = PointFor(block.Uvs[t1]);
+            var p2 = PointFor(block.Uvs[t2]);
+            var p3 = PointFor(block.Uvs[t3]);
+            context.DrawLine(EdgePen, p1, p2);
+            context.DrawLine(EdgePen, p2, p3);
+            context.DrawLine(EdgePen, p3, p1);
         }
+    }
 
-        if (_rubberBandStart is { } start && _rubberBandCurrent is { } current)
-        {
-            var r = new Rect(start, current);
-            var tl = r.TopLeft;
-            var tr = r.TopRight;
-            var br = r.BottomRight;
-            var bl = r.BottomLeft;
-            context.DrawLine(RubberBandPen, tl, tr);
-            context.DrawLine(RubberBandPen, tr, br);
-            context.DrawLine(RubberBandPen, br, bl);
-            context.DrawLine(RubberBandPen, bl, tl);
-        }
+    private static void DrawRubberBand(DrawingContext context, Rect r)
+    {
+        var tl = r.TopLeft;
+        var tr = r.TopRight;
+        var br = r.BottomRight;
+        var bl = r.BottomLeft;
+        context.DrawLine(RubberBandPen, tl, tr);
+        context.DrawLine(RubberBandPen, tr, br);
+        context.DrawLine(RubberBandPen, br, bl);
+        context.DrawLine(RubberBandPen, bl, tl);
     }
 }

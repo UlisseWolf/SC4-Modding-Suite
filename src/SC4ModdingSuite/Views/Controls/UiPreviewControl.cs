@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using SC4ModdingSuite.Models;
 using AvColor = Avalonia.Media.Color;
 using AvPoint = Avalonia.Point;
@@ -23,7 +24,7 @@ namespace SC4ModdingSuite.Views;
 public sealed class UiPreviewControl : Control
 {
     public sealed record PreviewBox(UiLegacyNode Node, PixelRect Area, string Caption, string Iid, AvColor? FillColor, AvColor? TextColor,
-        string BltType, Avalonia.Media.Imaging.Bitmap? Image, bool IsRadioCheckStyle);
+        string BltType, Bitmap? Image, bool IsRadioCheckStyle);
 
     public static readonly StyledProperty<IReadOnlyList<PreviewBox>?> BoxesProperty =
         AvaloniaProperty.Register<UiPreviewControl, IReadOnlyList<PreviewBox>?>(nameof(Boxes));
@@ -333,181 +334,19 @@ public sealed class UiPreviewControl : Control
             return;
         }
 
-        // Faithful port of Ilive Reader's ui_common.cpp::Preview() drawing logic - crucially,
-        // WHICH parts of a node get drawn depends entirely on its "iid" (interface ID,
-        // effectively the control's visual kind) AND whether it has a real decoded image:
-        //  - A node WITH an image draws that image instead of any flat-color fallback,
-        //    exactly like the original ("pData->iid == "IGZWinGen" && !pData->img" - the
-        //    flat fill only ever applies when there's no image). Drawn at the image's own
-        //    natural pixel size positioned at the box's top-left (matching CxImage::Draw's
-        //    -1,-1 "natural size" call), or tiled across the whole box for blttype="tiled".
-        //  - IGZWinGen/IGZWinTreeView/IGZWinCombo/IGZWinListBox/IGZWinGrid with no image:
-        //    a flat-filled rectangle (list/tree/combo/grid controls also get a small
-        //    centered label naming their own kind, same as the original, since there's
-        //    nothing else to show for a control whose real content is only known at runtime).
-        //  - IGZWinFlatRect: a thin border outline only, never filled.
-        //  - IGZWinText/IGZWinBtn/IGZWinTextEdit: caption text only, no rectangle at all.
-        //  - anything else (unrecognized iid, or none): caption text only if present.
         foreach (var box in boxes)
         {
-            var area = box.Area;
-            var rect = new Rect(area.X, area.Y, Math.Max(1, area.Width), Math.Max(1, area.Height));
-            var isDragged = box == _dragging;
-
+            var rect = RectOf(box);
             if (box.Image is { } image)
             {
-                // Always draw using the image's own raw PixelSize, never its (DIP,
-                // DPI-metadata-dependent) Size property. Bitmap.Size can differ from the
-                // actual pixel dimensions if the re-encoded PNG carries embedded DPI
-                // metadata other than 96 (common for older game art assets) - since
-                // ResolveUiImage already 9-slices an "edge" image to exactly this box's
-                // own Area.Width/Height in raw pixels (BuildEdgeImage), trusting Size
-                // instead of PixelSize here could silently draw it at the wrong scale,
-                // which is exactly the kind of "some elements line up, others don't"
-                // mismatch a per-image DPI difference would produce.
-                var pixelSize = image.PixelSize;
-                var imageSize = new Size(pixelSize.Width, pixelSize.Height);
-
-                // Faithful port of Ilive Reader's own 5-way priority order for drawing an
-                // image (ui_common.cpp::Preview, right where it checks pData->img) - which
-                // branch applies depends on blttype/style/iid, in this exact order:
-                if (box.BltType is "normal" or "edge")
-                {
-                    // 1) "normal"/"edge" (or edgeimage="yes", not modeled separately here):
-                    // native pixel size, not stretched. An "edge" image was already
-                    // 9-sliced to exactly this box's own area by ResolveUiImage/
-                    // BuildEdgeImage beforehand, so "native size" ends up filling the area
-                    // exactly either way.
-                    context.DrawImage(image, new Rect(imageSize), new Rect(area.X, area.Y, imageSize.Width, imageSize.Height));
-                }
-                else if (box.BltType == "tiled")
-                {
-                    // 2) Explicit blttype="tiled": CxImage::Tile-equivalent, filling the
-                    // whole area with repeated copies via an ImageBrush in Tile mode.
-                    var brush = new ImageBrush(image)
-                    {
-                        TileMode = TileMode.Tile,
-                        Stretch = Stretch.None,
-                        SourceRect = new RelativeRect(0, 0, pixelSize.Width, pixelSize.Height, RelativeUnit.Absolute),
-                        DestinationRect = new RelativeRect(0, 0, pixelSize.Width, pixelSize.Height, RelativeUnit.Absolute),
-                    };
-                    context.FillRectangle(brush, rect);
-                }
-                else if (box.IsRadioCheckStyle)
-                {
-                    // 3) A radiocheck-styled control that ISN'T blttype normal/edge/tiled:
-                    // native size, once - same as case 1, just reached via a different
-                    // condition in the original (this is a narrow fallback case; buttons
-                    // normally hit case 1 or 4 instead, and already have their own state
-                    // frame cropped out by ResolveUiImage before reaching here regardless).
-                    context.DrawImage(image, new Rect(imageSize), new Rect(area.X, area.Y, imageSize.Width, imageSize.Height));
-                }
-                else if (box.Iid == "IGZWinBMP")
-                {
-                    // 4) This is the missing piece that made a
-                    // "rating" icon (e.g. a school's Grade, or Police's Effectiveness) show
-                    // just one icon - sometimes with an unwanted second frame from its own
-                    // imagerect bleeding through underneath - instead of a repeated row of
-                    // N icons. Ilive Reader draws every IGZWinBMP by tiling the (already
-                    // imagerect-cropped, if any) image repeatedly across the control's own
-                    // *area* - not the image's own size - stepping by the image's own
-                    // native width/height each time, clipped to that area. A 120-wide area
-                    // with a 24-wide icon naturally yields exactly 5 repeats; a 22-tall area
-                    // with a 44-tall (2-frame) source image naturally clips each repeat down
-                    // to just its own top half, without needing any separate "which state"
-                    // logic - the area's own height does that for free.
-                    using (context.PushClip(rect))
-                    {
-                        var stepX = Math.Max(1, pixelSize.Width);
-                        var stepY = Math.Max(1, pixelSize.Height);
-                        for (var x = area.X; x < area.X + area.Width; x += stepX)
-                        {
-                            for (var y = area.Y; y < area.Y + area.Height; y += stepY)
-                            {
-                                context.DrawImage(image, new Rect(imageSize), new Rect(x, y, imageSize.Width, imageSize.Height));
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    // 5) Generic fallback (anything else, no matching blttype/style/iid
-                    // case above): stretched to fill the area exactly, unlike case 1's
-                    // native size.
-                    context.DrawImage(image, new Rect(imageSize), rect);
-                }
-
-                if (isDragged)
-                {
-                    context.DrawRectangle(new Pen(Brushes.White, 2), rect);
-                }
+                DrawBoxImage(context, box, image, rect);
             }
             else
             {
-                switch (box.Iid)
-                {
-                    case "IGZWinGen":
-                    {
-                        var fill = box.FillColor is { } c ? new SolidColorBrush(c) : new SolidColorBrush(AvColor.Parse("#4472C4"), 0.35);
-                        context.FillRectangle(fill, rect);
-                        context.DrawRectangle(new Pen(Brushes.White, isDragged ? 2 : 1), rect);
-                        break;
-                    }
-
-                    case "IGZWinTreeView":
-                    case "IGZWinCombo":
-                    case "IGZWinListBox":
-                    case "IGZWinGrid":
-                    {
-                        var fill = box.FillColor is { } c ? new SolidColorBrush(c) : new SolidColorBrush(AvColor.Parse("#4472C4"), 0.35);
-                        context.FillRectangle(fill, rect);
-                        context.DrawRectangle(new Pen(Brushes.White, isDragged ? 2 : 1), rect);
-
-                        var label = new FormattedText(box.Iid, System.Globalization.CultureInfo.InvariantCulture,
-                            FlowDirection.LeftToRight, Typeface.Default, 11, Brushes.White);
-                        context.DrawText(label, new AvPoint(
-                            rect.X + Math.Max(0, (rect.Width - label.Width) / 2),
-                            rect.Y + Math.Max(0, (rect.Height - label.Height) / 2)));
-                        break;
-                    }
-
-                    case "IGZWinFlatRect":
-                    {
-                        var lineColor = box.FillColor ?? AvColor.Parse("#808080");
-                        context.DrawRectangle(new Pen(new SolidColorBrush(lineColor), isDragged ? 2 : 1), rect);
-                        break;
-                    }
-
-                    default:
-                    {
-                        // IGZWinText/IGZWinBtn/IGZWinTextEdit, and any other/unknown kind: no
-                        // rectangle - only a thin outline while actually being dragged, so
-                        // there's still some visual feedback for what's being moved.
-                        if (isDragged)
-                        {
-                            context.DrawRectangle(new Pen(Brushes.White, 1), rect);
-                        }
-
-                        break;
-                    }
-                }
+                DrawBoxShape(context, box, rect);
             }
 
-            if (!string.IsNullOrEmpty(box.Caption) &&
-                box.Iid is "IGZWinText" or "IGZWinBtn" or "IGZWinTextEdit")
-            {
-                var formatted = new FormattedText(
-                    box.Caption,
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    FlowDirection.LeftToRight,
-                    Typeface.Default,
-                    11,
-                    new SolidColorBrush(box.TextColor ?? Colors.White))
-                {
-                    MaxTextWidth = Math.Max(1, rect.Width - 4),
-                };
-                context.DrawText(formatted, new AvPoint(rect.X + 3, rect.Y + 2));
-            }
+            DrawBoxCaption(context, box, rect);
         }
 
         // Faint outline for every box, regardless of iid/kind - drawn LAST, after every
@@ -529,14 +368,148 @@ public sealed class UiPreviewControl : Control
         // can't know in advance which one any given box will sit on top of.
         foreach (var outlineBox in boxes)
         {
-            var outlineArea = outlineBox.Area;
-            var outlineRect = new Rect(outlineArea.X, outlineArea.Y, Math.Max(1, outlineArea.Width), Math.Max(1, outlineArea.Height));
+            var outlineRect = RectOf(outlineBox);
             context.DrawRectangle(DimOutlinePenDark, outlineRect);
             context.DrawRectangle(DimOutlinePenLight, outlineRect);
         }
 
         DrawSelectionHighlight(context, boxes);
     }
+
+    private static Rect RectOf(PreviewBox box) =>
+        new(box.Area.X, box.Area.Y, Math.Max(1, box.Area.Width), Math.Max(1, box.Area.Height));
+
+    /// <summary>
+    /// Ilive Reader's own priority order for drawing an image (ui_common.cpp::Preview, right
+    /// where it checks pData-&gt;img): the first case that fits wins.
+    ///
+    /// <para>
+    /// The image's raw PixelSize is used, never its Size: that one depends on the DPI metadata
+    /// embedded in the file (often not 96 for older game art), and would draw some images at
+    /// the wrong scale - including an "edge" image, already stretched to exactly this box's
+    /// size in pixels (see UiPreviewImages).
+    /// </para>
+    /// </summary>
+    private void DrawBoxImage(DrawingContext context, PreviewBox box, Bitmap image, Rect rect)
+    {
+        var size = new Size(image.PixelSize.Width, image.PixelSize.Height);
+        var source = new Rect(size);
+        if (box.BltType is "normal" or "edge")
+        {
+            // Native size, not stretched.
+            context.DrawImage(image, source, new Rect(rect.Position, size));
+        }
+        else if (box.BltType == "tiled")
+        {
+            var tile = new RelativeRect(source, RelativeUnit.Absolute);
+            var brush = new ImageBrush(image) { TileMode = TileMode.Tile, Stretch = Stretch.None, SourceRect = tile, DestinationRect = tile };
+            context.FillRectangle(brush, rect);
+        }
+        else if (box.IsRadioCheckStyle)
+        {
+            // Native size as well, reached through another condition in the original.
+            context.DrawImage(image, source, new Rect(rect.Position, size));
+        }
+        else if (box.Iid == "IGZWinBMP")
+        {
+            DrawRepeated(context, box, image, rect);
+        }
+        else
+        {
+            // Anything else is stretched to fill the box.
+            context.DrawImage(image, source, rect);
+        }
+
+        if (box == _dragging)
+        {
+            context.DrawRectangle(new Pen(Brushes.White, 2), rect);
+        }
+    }
+
+    /// <summary>
+    /// An IGZWinBMP repeats its image across the control's own area, stepping by the image's
+    /// size and clipped to the area. That is how a rating (e.g. a school's Grade, or Police's
+    /// Effectiveness) becomes a row of icons: a 120-wide area with a 24-wide icon gives 5 of
+    /// them, and a 22-tall area shows only the top half of a 44-tall, 2-frame image.
+    /// </summary>
+    private static void DrawRepeated(DrawingContext context, PreviewBox box, Bitmap image, Rect rect)
+    {
+        var size = new Size(image.PixelSize.Width, image.PixelSize.Height);
+        using (context.PushClip(rect))
+        {
+            for (var x = box.Area.X; x < box.Area.X + box.Area.Width; x += Math.Max(1, image.PixelSize.Width))
+            {
+                for (var y = box.Area.Y; y < box.Area.Y + box.Area.Height; y += Math.Max(1, image.PixelSize.Height))
+                {
+                    context.DrawImage(image, new Rect(size), new Rect(x, y, size.Width, size.Height));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// A box with no image, port of Ilive Reader's ui_common.cpp::Preview(): what is drawn
+    /// depends on the "iid", the control's kind. Panels and lists are filled (lists also get
+    /// their kind as a label, since their real content is only known at runtime), a flat
+    /// rectangle is only an outline, and text, buttons and unknown kinds have no rectangle.
+    /// </summary>
+    private void DrawBoxShape(DrawingContext context, PreviewBox box, Rect rect)
+    {
+        var isDragged = box == _dragging;
+        var thickness = isDragged ? 2 : 1;
+        switch (box.Iid)
+        {
+            case "IGZWinGen":
+                DrawFilledBox(context, box, rect, thickness);
+                break;
+
+            case "IGZWinTreeView":
+            case "IGZWinCombo":
+            case "IGZWinListBox":
+            case "IGZWinGrid":
+                DrawFilledBox(context, box, rect, thickness);
+                var label = PreviewText(box.Iid, Brushes.White);
+                context.DrawText(label, new AvPoint(
+                    rect.X + Math.Max(0, (rect.Width - label.Width) / 2),
+                    rect.Y + Math.Max(0, (rect.Height - label.Height) / 2)));
+                break;
+
+            case "IGZWinFlatRect":
+                context.DrawRectangle(new Pen(new SolidColorBrush(box.FillColor ?? AvColor.Parse("#808080")), thickness), rect);
+                break;
+
+            default:
+                // Only while being dragged, so there's some feedback for what's being moved.
+                if (isDragged)
+                {
+                    context.DrawRectangle(new Pen(Brushes.White, 1), rect);
+                }
+
+                break;
+        }
+    }
+
+    private static void DrawFilledBox(DrawingContext context, PreviewBox box, Rect rect, int thickness)
+    {
+        var fill = box.FillColor is { } color ? new SolidColorBrush(color) : new SolidColorBrush(AvColor.Parse("#4472C4"), 0.35);
+        context.FillRectangle(fill, rect);
+        context.DrawRectangle(new Pen(Brushes.White, thickness), rect);
+    }
+
+    private static void DrawBoxCaption(DrawingContext context, PreviewBox box, Rect rect)
+    {
+        if (string.IsNullOrEmpty(box.Caption) || box.Iid is not ("IGZWinText" or "IGZWinBtn" or "IGZWinTextEdit"))
+        {
+            return;
+        }
+
+        var text = PreviewText(box.Caption, new SolidColorBrush(box.TextColor ?? Colors.White));
+        text.MaxTextWidth = Math.Max(1, rect.Width - 4);
+        context.DrawText(text, new AvPoint(rect.X + 3, rect.Y + 2));
+    }
+
+    private static FormattedText PreviewText(string text, IBrush brush) =>
+        new(text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 11, brush);
 
     private static readonly IPen SelectionPen = new Pen(new SolidColorBrush(AvColor.Parse("#3B82F6")), 2);
     private static readonly IBrush SelectionHandleBrush = new SolidColorBrush(AvColor.Parse("#3B82F6"));
@@ -568,8 +541,7 @@ public sealed class UiPreviewControl : Control
             return;
         }
 
-        var area = selected.Area;
-        var rect = new Rect(area.X, area.Y, Math.Max(1, area.Width), Math.Max(1, area.Height));
+        var rect = RectOf(selected);
         context.DrawRectangle(SelectionPen, rect);
 
         var half = HandleSize / 2;

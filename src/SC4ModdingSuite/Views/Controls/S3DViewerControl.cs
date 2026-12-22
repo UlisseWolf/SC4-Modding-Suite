@@ -430,129 +430,77 @@ public sealed class S3DViewerControl : Control
             return;
         }
 
-        var blockOffsets = g.BlockOffsets;
-        var rotatedPositions = g.RotatedPositions;
+        var triangleCount = Solid ? DrawSolid(context, bounds, model, g) : DrawWireframe(context, model, g);
 
-        void DrawHighlight(IPen pen)
+        DrawOriginAndAxes(context, g);
+        if (triangleCount == 0)
         {
-            if (HighlightTriangle is not { } h)
-            {
-                return;
-            }
-
-            if (!TryResolve(h.Group, h.A, h.B, h.C, blockOffsets, rotatedPositions.Length, out var ia, out var ib, out var ic))
-            {
-                return;
-            }
-
-            var pa = Project(g, rotatedPositions[ia]);
-            var pb = Project(g, rotatedPositions[ib]);
-            var pc = Project(g, rotatedPositions[ic]);
-            context.DrawLine(pen, pa, pb);
-            context.DrawLine(pen, pb, pc);
-            context.DrawLine(pen, pc, pa);
+            DrawNoGeometryDiagnostic(context, bounds, model, HiddenGroups);
         }
 
-        var solid = Solid;
-        var night = Night;
-        var wirePen = night ? WirePenNight : WirePenDay;
-        var texture = solid ? Texture : null;
-
-        var visibleTriangleCount = 0;
-
-        if (!solid)
+        if (HighlightTriangle is { } h
+            && TryResolve(h.Group, h.A, h.B, h.C, g.BlockOffsets, g.RotatedPositions.Length, out var ia, out var ib, out var ic))
         {
-            // Wireframe mode: simple, no sorting/shading needed.
-            foreach (var (group, a, b, c) in model.EnumerateTriangles(CurrentFrame, HiddenGroups))
-            {
-                if (!TryResolve(group, a, b, c, blockOffsets, rotatedPositions.Length, out var ia, out var ib, out var ic))
-                {
-                    continue;
-                }
-
-                visibleTriangleCount++;
-                var pa = Project(g, rotatedPositions[ia]);
-                var pb = Project(g, rotatedPositions[ib]);
-                var pc = Project(g, rotatedPositions[ic]);
-
-                context.DrawLine(wirePen, pa, pb);
-                context.DrawLine(wirePen, pb, pc);
-                context.DrawLine(wirePen, pc, pa);
-            }
-
-            DrawOriginAndAxes(context, g);
-            if (visibleTriangleCount == 0)
-            {
-                DrawNoGeometryDiagnostic(context, bounds, model, HiddenGroups);
-            }
-
-            DrawHighlight(HighlightPen);
-            return;
+            DrawTriangleOutline(context, HighlightPen, g, ia, ib, ic);
         }
+    }
 
-        // Solid mode: collect triangles with their depth for back-to-front painting, and -
-        // critically - the texture that group's own material actually uses (falling back to
-        // the single "primary" Texture only when that group's material can't be resolved),
-        // instead of sampling every group's UVs against one texture for the whole model.
-        var materialTextures = MaterialTextures;
-        var nightMaterialTextures = NightMaterialTextures;
-        var triangles = new List<(int A, int B, int C, float Depth, ImgImage? Texture, ImgImage? NightTexture)>();
+    private static void DrawTriangleOutline(DrawingContext context, IPen pen, in Geometry3D g, int ia, int ib, int ic)
+    {
+        var pa = Project(g, g.RotatedPositions[ia]);
+        var pb = Project(g, g.RotatedPositions[ib]);
+        var pc = Project(g, g.RotatedPositions[ic]);
+        context.DrawLine(pen, pa, pb);
+        context.DrawLine(pen, pb, pc);
+        context.DrawLine(pen, pc, pa);
+    }
+
+    /// <summary>Every visible triangle's edges: no sorting or shading needed.</summary>
+    /// <returns>How many triangles were drawn.</returns>
+    private int DrawWireframe(DrawingContext context, S3DModel model, in Geometry3D g)
+    {
+        var pen = Night ? WirePenNight : WirePenDay;
+        var count = 0;
         foreach (var (group, a, b, c) in model.EnumerateTriangles(CurrentFrame, HiddenGroups))
         {
-            if (!TryResolve(group, a, b, c, blockOffsets, rotatedPositions.Length, out var ia, out var ib, out var ic))
+            if (TryResolve(group, a, b, c, g.BlockOffsets, g.RotatedPositions.Length, out var ia, out var ib, out var ic))
             {
-                continue;
-            }
-
-            var groupTexture = texture;
-            ImgImage? groupNightTexture = null;
-            if (model.GetMaterialIndex(CurrentFrame, group) is { } materialIndex)
-            {
-                if (materialTextures is not null && materialTextures.TryGetValue(materialIndex, out var resolved))
-                {
-                    groupTexture = resolved;
-                }
-
-                if (night && nightMaterialTextures is not null && nightMaterialTextures.TryGetValue(materialIndex, out var resolvedNight))
-                {
-                    groupNightTexture = resolvedNight;
-                }
-            }
-
-            var depth = (rotatedPositions[ia].Z + rotatedPositions[ib].Z + rotatedPositions[ic].Z) / 3f;
-            triangles.Add((ia, ib, ic, depth, groupTexture, groupNightTexture));
-        }
-
-        triangles.Sort((t1, t2) => t1.Depth.CompareTo(t2.Depth));
-
-        // UVs, flattened the same way positions were in BuildGeometry, aligned 1:1 with
-        // rotatedPositions when that vertex's block format actually has them - only needed
-        // for solid/textured mode, so computed here rather than in the shared geometry.
-        var allUvs = new List<Vector2?>();
-        foreach (var block in model.VertexBlocks)
-        {
-            for (var v = 0; v < block.Positions.Count; v++)
-            {
-                allUvs.Add(block.HasUvs ? block.Uvs[v] : null);
+                DrawTriangleOutline(context, pen, g, ia, ib, ic);
+                count++;
             }
         }
 
-        // Real per-pixel rasterization into an offscreen bitmap - NOT one flat color per
-        // triangle (that older approach made an actual FSH texture image invisible as
-        // detail on the low-poly models typical of SC4 props/buildings: a handful of
-        // triangles just showed a handful of solid colors). UVs are interpolated linearly
-        // across each triangle in screen space, which is exact (not merely an
-        // approximation) here because the projection used above is an orthographic-style
-        // scale/rotate, not a perspective one - no perspective-correct division needed.
-        var pixelWidth = Math.Max(1, (int)Math.Ceiling(bounds.Width));
-        var pixelHeight = Math.Max(1, (int)Math.Ceiling(bounds.Height));
-        var pixels = new byte[pixelWidth * pixelHeight * 4]; // BGRA8888, starts fully transparent
+        return count;
+    }
 
-        foreach (var (ia, ib, ic, _, triTexture, triNightTexture) in triangles)
+    /// <summary>A triangle of the solid view: its vertices, its depth, and its material's textures.</summary>
+    private readonly record struct SolidTriangle(int A, int B, int C, float Depth, ImgImage? Texture, ImgImage? NightTexture);
+
+    /// <summary>
+    /// Real per-pixel rasterization into an offscreen bitmap - NOT one flat color per triangle
+    /// (that older approach made an actual FSH texture image invisible as detail on the
+    /// low-poly models typical of SC4 props/buildings: a handful of triangles just showed a
+    /// handful of solid colors). UVs are interpolated linearly across each triangle in screen
+    /// space, which is exact (not merely an approximation) here because the projection is an
+    /// orthographic-style scale/rotate, not a perspective one.
+    /// </summary>
+    /// <returns>How many triangles were drawn.</returns>
+    private int DrawSolid(DrawingContext context, Rect bounds, S3DModel model, in Geometry3D g)
+    {
+        var night = Night;
+        var triangles = CollectSolidTriangles(model, g);
+        triangles.Sort((t1, t2) => t1.Depth.CompareTo(t2.Depth)); // back to front
+        var uvs = FlattenUvs(model);
+
+        var width = Math.Max(1, (int)Math.Ceiling(bounds.Width));
+        var height = Math.Max(1, (int)Math.Ceiling(bounds.Height));
+        var pixels = new byte[width * height * 4]; // BGRA8888, starts fully transparent
+
+        foreach (var triangle in triangles)
         {
-            var va = rotatedPositions[ia];
-            var vb = rotatedPositions[ib];
-            var vc = rotatedPositions[ic];
+            var va = g.RotatedPositions[triangle.A];
+            var vb = g.RotatedPositions[triangle.B];
+            var vc = g.RotatedPositions[triangle.C];
 
             var normal = Vector3.Cross(vb - va, vc - va);
             if (normal.LengthSquared() > 0)
@@ -560,34 +508,85 @@ public sealed class S3DViewerControl : Control
                 normal = Vector3.Normalize(normal);
             }
 
-            var brightness = ComputeLight(normal, night);
-
             RasterizeTriangle(
-                pixels, pixelWidth, pixelHeight,
+                pixels, width, height,
                 Project(g, va), Project(g, vb), Project(g, vc),
-                allUvs[ia], allUvs[ib], allUvs[ic],
-                triTexture, triNightTexture, brightness, night);
+                uvs[triangle.A], uvs[triangle.B], uvs[triangle.C],
+                triangle.Texture, triangle.NightTexture, ComputeLight(normal, night), night);
         }
 
+        DrawPixels(context, bounds, pixels, width, height);
+        return triangles.Count;
+    }
+
+    /// <summary>
+    /// Pairs every visible triangle with the texture its own group's material uses, falling
+    /// back to the single "primary" <see cref="Texture"/> only when that material can't be
+    /// resolved, instead of sampling every group's UVs against one texture for the whole model.
+    /// </summary>
+    private List<SolidTriangle> CollectSolidTriangles(S3DModel model, in Geometry3D g)
+    {
+        var positions = g.RotatedPositions;
+        var nightTextures = Night ? NightMaterialTextures : null;
+        var triangles = new List<SolidTriangle>();
+        foreach (var (group, a, b, c) in model.EnumerateTriangles(CurrentFrame, HiddenGroups))
+        {
+            if (!TryResolve(group, a, b, c, g.BlockOffsets, positions.Length, out var ia, out var ib, out var ic))
+            {
+                continue;
+            }
+
+            var texture = Texture;
+            ImgImage? nightTexture = null;
+            if (model.GetMaterialIndex(CurrentFrame, group) is { } material)
+            {
+                if (MaterialTextures is { } textures && textures.TryGetValue(material, out var own))
+                {
+                    texture = own;
+                }
+
+                nightTextures?.TryGetValue(material, out nightTexture);
+            }
+
+            var depth = (positions[ia].Z + positions[ib].Z + positions[ic].Z) / 3f;
+            triangles.Add(new SolidTriangle(ia, ib, ic, depth, texture, nightTexture));
+        }
+
+        return triangles;
+    }
+
+    /// <summary>
+    /// UVs, flattened the same way positions are in BuildGeometry, so both have the same
+    /// index; null for the vertices whose block format has none.
+    /// </summary>
+    private static List<Vector2?> FlattenUvs(S3DModel model)
+    {
+        var uvs = new List<Vector2?>();
+        foreach (var block in model.VertexBlocks)
+        {
+            for (var v = 0; v < block.Positions.Count; v++)
+            {
+                uvs.Add(block.HasUvs ? block.Uvs[v] : null);
+            }
+        }
+
+        return uvs;
+    }
+
+    private static void DrawPixels(DrawingContext context, Rect bounds, byte[] pixels, int width, int height)
+    {
         using var bitmap = new WriteableBitmap(
-            new PixelSize(pixelWidth, pixelHeight), new Avalonia.Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            new PixelSize(width, height), new Avalonia.Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using (var fb = bitmap.Lock())
         {
-            var rowBytes = pixelWidth * 4;
-            for (var y = 0; y < pixelHeight; y++)
+            var rowBytes = width * 4;
+            for (var y = 0; y < height; y++)
             {
                 Marshal.Copy(pixels, y * rowBytes, IntPtr.Add(fb.Address, y * fb.RowBytes), rowBytes);
             }
         }
 
         context.DrawImage(bitmap, new Rect(bitmap.PixelSize.ToSize(1)), new Rect(bounds.Size));
-        DrawOriginAndAxes(context, g);
-        if (triangles.Count == 0)
-        {
-            DrawNoGeometryDiagnostic(context, bounds, model, HiddenGroups);
-        }
-
-        DrawHighlight(HighlightPen);
     }
 
     /// <summary>
@@ -704,32 +703,13 @@ public sealed class S3DViewerControl : Control
                     continue;
                 }
 
-                AvColor shaded;
+                var shaded = flat;
                 if (hasUv)
                 {
                     var u = (float)(w0 * uvA!.Value.X + w1 * uvB!.Value.X + w2 * uvC!.Value.X);
                     var v = (float)(w0 * uvA.Value.Y + w1 * uvB.Value.Y + w2 * uvC.Value.Y);
-                    u -= MathF.Floor(u);
-                    v -= MathF.Floor(v);
-
-                    var tx = Math.Clamp((int)(u * texture!.Width), 0, texture.Width - 1);
-                    var ty = Math.Clamp((int)(v * texture.Height), 0, texture.Height - 1);
-                    var pixel = texture[tx, ty];
-
-                    (byte R, byte G, byte B, byte A)? nightPixel = null;
-                    if (nightTexture is not null)
-                    {
-                        var ntx = Math.Clamp((int)(u * nightTexture.Width), 0, nightTexture.Width - 1);
-                        var nty = Math.Clamp((int)(v * nightTexture.Height), 0, nightTexture.Height - 1);
-                        var np = nightTexture[ntx, nty];
-                        nightPixel = (np.R, np.G, np.B, np.A);
-                    }
-
-                    shaded = Shade((pixel.R, pixel.G, pixel.B), nightPixel, brightness, night);
-                }
-                else
-                {
-                    shaded = flat;
+                    var (r, green, blue, _) = Sample(texture!, u, v);
+                    shaded = Shade((r, green, blue), nightTexture is null ? null : Sample(nightTexture, u, v), brightness, night);
                 }
 
                 var idx = (y * width + x) * 4;
@@ -739,6 +719,17 @@ public sealed class S3DViewerControl : Control
                 pixels[idx + 3] = 255;
             }
         }
+    }
+
+    /// <summary>The nearest texel; coordinates outside 0..1 repeat the texture.</summary>
+    private static (byte R, byte G, byte B, byte A) Sample(ImgImage texture, float u, float v)
+    {
+        u -= MathF.Floor(u);
+        v -= MathF.Floor(v);
+        var pixel = texture[
+            Math.Clamp((int)(u * texture.Width), 0, texture.Width - 1),
+            Math.Clamp((int)(v * texture.Height), 0, texture.Height - 1)];
+        return (pixel.R, pixel.G, pixel.B, pixel.A);
     }
 
     private static double Edge(AvPoint p0, AvPoint p1, double px, double py) =>

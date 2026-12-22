@@ -8,7 +8,7 @@ namespace SC4ModdingSuite.Models;
 /// The core SC4 game data files. Editing and re-saving these in place is extremely risky
 /// (corrupting one can break the whole game installation or an active region), so the app
 /// allows opening them - e.g. to inspect building/prop/audio entries - but always forces
-/// "Salva con nome..." instead of an in-place "Salva", regardless of where on disk a file
+/// "Save As..." instead of an in-place "Save", regardless of where on disk a file
 /// with one of these names happens to be found.
 /// </summary>
 public static class ProtectedFileNames

@@ -37,35 +37,22 @@ public static class Sc4PathCodec
         var text = System.Text.Encoding.Latin1.GetString(input);
         var lines = new Queue<string>(text.Split(new[] { "\r\n" }, StringSplitOptions.None));
 
-        string? NextLine() => lines.Count > 0 ? lines.Dequeue() : null;
-
-        var tag = NextLine();
-        if (string.IsNullOrEmpty(tag))
-        {
-            return false;
-        }
-
-        var versionText = NextLine();
-        if (string.IsNullOrEmpty(versionText))
+        // The header: a missing or empty line means this isn't an SC4Path.
+        if (NextLine(lines) is not { Length: > 0 } tag || NextLine(lines) is not { Length: > 0 } versionText)
         {
             return false;
         }
 
         var version = float.TryParse(versionText, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0f;
-
-        var transportPathText = NextLine();
-        if (string.IsNullOrEmpty(transportPathText))
+        if (NextLine(lines) is not { Length: > 0 } countText)
         {
             return false;
         }
 
-        var transportPathCount = ParseLeadingInt(transportPathText);
-
         int? simPath = null;
         if (version > 1.0f)
         {
-            var simPathText = NextLine();
-            if (string.IsNullOrEmpty(simPathText))
+            if (NextLine(lines) is not { Length: > 0 } simPathText)
             {
                 return false;
             }
@@ -73,63 +60,67 @@ public static class Sc4PathCodec
             simPath = ParseLeadingInt(simPathText);
         }
 
-        var pathTypeText = NextLine();
-        if (string.IsNullOrEmpty(pathTypeText))
+        if (NextLine(lines) is not { Length: > 0 } pathTypeText)
         {
             return false;
         }
 
-        var pathType = ParseLeadingInt(pathTypeText);
-
+        // Both lists have the same declared length.
+        var count = ParseLeadingInt(countText);
         var transports = new List<TransportElement>();
-        for (var i = 0; i < transportPathCount; i++)
+        for (var i = 0; i < count; i++)
         {
-            var line = NextLine();
-            string? name = null;
-            if (line is { Length: > 2 } && line.StartsWith("--", StringComparison.Ordinal))
-            {
-                name = line;
-                line = NextLine();
-            }
-
-            var transportationType = ParseLeadingInt(line);
-            var elevationType = ParseLeadingInt(NextLine());
-            var val1 = ParseLeadingInt(NextLine());
-            var val2 = ParseLeadingInt(NextLine());
-            var blockNum = ParseLeadingInt(NextLine());
-
-            var coords = new List<Coord>();
-            for (var j = 0; j < blockNum; j++)
-            {
-                coords.Add(ParseCoord(NextLine()));
-            }
-
-            transports.Add(new TransportElement(name, transportationType, elevationType, val1, val2, coords));
+            transports.Add(ReadTransport(lines));
         }
 
         var stops = new List<StopElement>();
-        for (var i = 0; i < transportPathCount; i++)
+        for (var i = 0; i < count; i++)
         {
-            var line = NextLine();
-            string? name = null;
-            if (line is { Length: > 2 } && line.StartsWith("--", StringComparison.Ordinal))
-            {
-                name = line;
-                line = NextLine();
-            }
-
-            var stopType = ParseLeadingInt(line);
-            var transitType = ParseLeadingInt(NextLine());
-            var classValue = ParseLeadingInt(NextLine());
-            var val1 = ParseLeadingInt(NextLine());
-            var val2 = ParseLeadingInt(NextLine());
-            var coord = ParseCoord(NextLine());
-
-            stops.Add(new StopElement(name, stopType, transitType, classValue, val1, val2, coord));
+            stops.Add(ReadStop(lines));
         }
 
-        data = new PathData(tag, version, transportPathCount, simPath, pathType, transports, stops);
+        data = new PathData(tag, version, count, simPath, ParseLeadingInt(pathTypeText), transports, stops);
         return true;
+    }
+
+    private static string? NextLine(Queue<string> lines) => lines.Count > 0 ? lines.Dequeue() : null;
+
+    private static int NextInt(Queue<string> lines) => ParseLeadingInt(NextLine(lines));
+
+    /// <summary>The optional "--name" comment line before an element, and the element's first number.</summary>
+    private static (string? Name, int First) ReadNameAndFirst(Queue<string> lines)
+    {
+        var line = NextLine(lines);
+        return line is { Length: > 2 } && line.StartsWith("--", StringComparison.Ordinal)
+            ? (line, NextInt(lines))
+            : (null, ParseLeadingInt(line));
+    }
+
+    private static TransportElement ReadTransport(Queue<string> lines)
+    {
+        var (name, transportationType) = ReadNameAndFirst(lines);
+        var elevationType = NextInt(lines);
+        var val1 = NextInt(lines);
+        var val2 = NextInt(lines);
+        var coordCount = NextInt(lines);
+
+        var coords = new List<Coord>();
+        for (var i = 0; i < coordCount; i++)
+        {
+            coords.Add(ParseCoord(NextLine(lines)));
+        }
+
+        return new TransportElement(name, transportationType, elevationType, val1, val2, coords);
+    }
+
+    private static StopElement ReadStop(Queue<string> lines)
+    {
+        var (name, stopType) = ReadNameAndFirst(lines);
+        var transitType = NextInt(lines);
+        var classValue = NextInt(lines);
+        var val1 = NextInt(lines);
+        var val2 = NextInt(lines);
+        return new StopElement(name, stopType, transitType, classValue, val1, val2, ParseCoord(NextLine(lines)));
     }
 
     private static int ParseLeadingInt(string? text) =>

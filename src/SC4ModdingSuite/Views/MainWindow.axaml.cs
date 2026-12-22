@@ -78,11 +78,6 @@ public partial class MainWindow : Window
 
     private MainWindowShellViewModel ViewModel => (MainWindowShellViewModel)DataContext!;
 
-    private static readonly FilePickerFileType Sc4PackageFileType = new("File SC4 (DBPF)")
-    {
-        Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model", "*.sc4radio" },
-    };
-
     private void OnNewClick(object? sender, RoutedEventArgs e) => ViewModel.NewDocument();
 
     private async void OnOpenClick(object? sender, RoutedEventArgs e)
@@ -91,7 +86,7 @@ public partial class MainWindow : Window
         {
             Title = "Open SC4 (DBPF) file(s)",
             AllowMultiple = true, // MDI: opening several at once puts each into its own tab
-            FileTypeFilter = new List<FilePickerFileType> { Sc4PackageFileType, FilePickerFileTypes.All },
+            FileTypeFilter = new List<FilePickerFileType> { FilePickerTypes.Packages, FilePickerFileTypes.All },
         };
 
         // Last folder a file was opened from, else Plugins / SC4 install / Documents.
@@ -232,7 +227,7 @@ public partial class MainWindow : Window
             Title = "Save SC4 (DBPF) file as",
             SuggestedFileName = document.Service.CurrentPath is { } currentPath ? Path.GetFileName(currentPath)
                 : document.IsRadioPack ? "New Station" + RadioStationPack.Extension : "new_package.dat",
-            FileTypeChoices = new List<FilePickerFileType> { Sc4PackageFileType, FilePickerFileTypes.All },
+            FileTypeChoices = new List<FilePickerFileType> { FilePickerTypes.Packages, FilePickerFileTypes.All },
         });
 
         var path = file?.TryGetLocalPath();

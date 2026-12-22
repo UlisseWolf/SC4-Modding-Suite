@@ -54,16 +54,18 @@ public sealed class AnalysisFilterService
         return new List<SavedAnalysisFilter>();
     }
 
-    public void Save(List<SavedAnalysisFilter> filters)
+    /// <returns>Why the file couldn't be written, or null. The change still applies until the app closes.</returns>
+    public string? Save(List<SavedAnalysisFilter> filters)
     {
         try
         {
             var json = JsonSerializer.Serialize(filters, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(_path, json);
+            return null;
         }
-        catch
+        catch (Exception ex)
         {
-            // Best-effort only; a failed write just means the presets aren't persisted this run.
+            return ex.Message;
         }
     }
 }

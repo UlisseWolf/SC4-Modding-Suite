@@ -6,10 +6,13 @@ using csDBPF;
 namespace SC4ModdingSuite.Models;
 
 /// <summary>
-/// Replaces <c>DBPFEntryEXMP.Encode(bool compress)</c>, which has three bugs in this csDBPF
+/// Replaces <c>DBPFEntryEXMP.Encode(bool compress)</c>, which has four bugs in this csDBPF
 /// build:
 ///
 /// <list type="number">
+/// <item><description>It starts with <c>if (!_isDecoded) return;</c>, but <c>Decode()</c> never
+/// sets that private field, so it silently does nothing: a changed property showed in the UI
+/// and was dropped on save.</description></item>
 /// <item><description>It unconditionally calls <c>QFS.Compress(ByteData)</c> regardless of
 /// the <c>compress</c> argument, and never null-checks the result.
 /// <c>QfsCompression.Compress</c> returns <see langword="null"/> for any payload under 50

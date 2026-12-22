@@ -253,100 +253,30 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
 
         foreach (var folder in folders)
         {
-            IEnumerable<string> files;
-            try
-            {
-                // Sorted, not just whatever order the filesystem happens to hand back
-                // (Directory.EnumerateFiles makes no ordering guarantee at all) - this
-                // matters because RebuildImageLocationIndex below keeps only the LAST file
-                // seen for a given image (Group,Instance), and SC4's own Plugins load order
-                // convention (numbered folders like "050-load-first" vs "895-my-overrides")
-                // relies on exactly this kind of alphabetical/numeric ordering to decide
-                // which of two files defining the same TGI - e.g. a UI skin mod
-                // deliberately reusing the base game's own chrome image TGIs to override
-                // them - should actually win. An unsorted/arbitrary enumeration order could
-                // just as easily have picked the base game's own file over the override
-                // one, or picked a different file each time the folder was rescanned.
-                files = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
-                    .Where(f => Sc4FileExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
-                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase);
-            }
-            catch
-            {
-                continue;
-            }
-
-            foreach (var path in files)
+            foreach (var path in FilesInLoadOrder(folder))
             {
                 scannedFiles++;
-                List<CachedTgi> entries;
-                List<CachedImageLocation> imageEntries;
-
-                FileInfo info;
-                try
-                {
-                    info = new FileInfo(path);
-                }
-                catch
+                if (ReadFile(path, out var wasCached) is not { } file)
                 {
                     continue;
                 }
 
-                if (_cache.TryGetValue(path, out var cached) &&
-                    cached.FileSizeBytes == info.Length &&
-                    cached.LastWriteTimeUtcTicks == info.LastWriteTimeUtc.Ticks &&
-                    cached.ImageEntries is not null)
+                if (wasCached)
                 {
-                    entries = cached.Entries;
-                    imageEntries = cached.ImageEntries;
                     fromCache++;
                 }
                 else
                 {
-                    try
-                    {
-                        var allEntries = DbpfFileReader.Open(path).ListOfEntries;
-                        entries = allEntries
-                            .Where(e => e.TGI.TypeID == 0)
-                            .Select(e => new CachedTgi
-                            {
-                                GroupId = e.TGI.GroupID,
-                                InstanceId = e.TGI.InstanceID,
-                                EntryType = e.TGI.GetEntryType(),
-                                SizeBytes = e.GetSize(),
-                            })
-                            .ToList();
-                        // Same pass, no extra file open: also remember where every image
-                        // entry lives, purely as a (Group,Instance) location index (no
-                        // decoding here) - see ResolveSharedImage/_imageLocationIndex.
-                        imageEntries = allEntries
-                            .Where(e => e.TGI.TypeID == EntryTypeIds.Image)
-                            .Select(e => new CachedImageLocation { GroupId = e.TGI.GroupID, InstanceId = e.TGI.InstanceID })
-                            .ToList();
-                        reparsed++;
-                    }
-                    catch
-                    {
-                        // Unreadable/corrupt file - skip it (and don't cache a bad result for
-                        // it either, so a later fix to the file gets picked up next scan).
-                        continue;
-                    }
+                    reparsed++;
                 }
 
-                newCache[path] = new CachedFileEntry
-                {
-                    FileSizeBytes = info.Length,
-                    LastWriteTimeUtcTicks = info.LastWriteTimeUtc.Ticks,
-                    Entries = entries,
-                    ImageEntries = imageEntries,
-                };
-
-                foreach (var e in entries)
+                newCache[path] = file;
+                foreach (var e in file.Entries)
                 {
                     rows.Add(new AnalysisResultRowViewModel
                     {
                         FilePath = path,
-                        Tgi = TgiFactory.Exact(0, e.GroupId, e.InstanceId),
+                        Tgi = TgiFactory.Exact(EntryTypeIds.Ui, e.GroupId, e.InstanceId),
                         EntryType = e.EntryType,
                         SizeBytes = e.SizeBytes,
                     });
@@ -363,6 +293,85 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
         }
 
         return (rows, scannedFiles, fromCache, reparsed);
+    }
+
+    /// <summary>
+    /// Sorted, not just whatever order the filesystem happens to hand back
+    /// (Directory.EnumerateFiles makes no ordering guarantee at all) - this
+    /// matters because RebuildImageLocationIndex below keeps only the LAST file
+    /// seen for a given image (Group,Instance), and SC4's own Plugins load order
+    /// convention (numbered folders like "050-load-first" vs "895-my-overrides")
+    /// relies on exactly this kind of alphabetical/numeric ordering to decide
+    /// which of two files defining the same TGI - e.g. a UI skin mod
+    /// deliberately reusing the base game's own chrome image TGIs to override
+    /// them - should actually win. An unsorted/arbitrary enumeration order could
+    /// just as easily have picked the base game's own file over the override
+    /// one, or picked a different file each time the folder was rescanned.
+    /// Empty if the folder can't be read.
+    /// </summary>
+    private static IEnumerable<string> FilesInLoadOrder(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
+                .Where(f => Sc4FileExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    /// <summary>
+    /// What a file contains, from the cache if the file hasn't changed since. Null if it can't
+    /// be read: nothing is cached then, so a later fix to the file gets picked up next scan.
+    /// </summary>
+    private CachedFileEntry? ReadFile(string path, out bool wasCached)
+    {
+        wasCached = false;
+        try
+        {
+            var info = new FileInfo(path);
+            if (_cache.TryGetValue(path, out var cached) &&
+                cached.FileSizeBytes == info.Length &&
+                cached.LastWriteTimeUtcTicks == info.LastWriteTimeUtc.Ticks &&
+                cached.ImageEntries is not null)
+            {
+                wasCached = true;
+                return cached;
+            }
+
+            var entries = DbpfFileReader.Open(path).ListOfEntries;
+            return new CachedFileEntry
+            {
+                FileSizeBytes = info.Length,
+                LastWriteTimeUtcTicks = info.LastWriteTimeUtc.Ticks,
+                Entries = entries
+                    .Where(e => e.TGI.TypeID == EntryTypeIds.Ui)
+                    .Select(e => new CachedTgi
+                    {
+                        GroupId = e.TGI.GroupID,
+                        InstanceId = e.TGI.InstanceID,
+                        EntryType = e.TGI.GetEntryType(),
+                        SizeBytes = e.GetSize(),
+                    })
+                    .ToList(),
+
+                // Same pass, no extra file open: also remember where every image entry lives,
+                // purely as a (Group,Instance) location index (no decoding here) - see
+                // ResolveSharedImage/_imageLocationIndex.
+                ImageEntries = entries
+                    .Where(e => e.TGI.TypeID == EntryTypeIds.Image)
+                    .Select(e => new CachedImageLocation { GroupId = e.TGI.GroupID, InstanceId = e.TGI.InstanceID })
+                    .ToList(),
+            };
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void LoadCache()

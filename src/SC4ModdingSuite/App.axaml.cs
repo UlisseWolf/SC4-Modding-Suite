@@ -28,14 +28,7 @@ public partial class App : Application
             var themeService = new ThemeService();
             themeService.Apply(appOptions.Theme);
 
-            var localizationService = new LocalizationService();
-            if (localizationService.MigratedLegacyPortuguese && appOptions.Language == "pt")
-            {
-                // The old "pt" texts were Brazilian Portuguese, now pt-BR (see LocalizationService).
-                appOptions.Language = "pt-BR";
-                appOptionsService.Save(appOptions);
-            }
-            localizationService.SetLanguage(appOptions.Language);
+            var localizationService = LoadLanguage(appOptions, appOptionsService);
 
             // Automatically indexes every UI element and image entry across the SC4
             // installation folder and the Plugins folder - see UiElementIndexService for the
@@ -72,39 +65,10 @@ public partial class App : Application
                 // blocking the app entirely - property names just won't resolve until
                 // "Options..." is used from the shell's own toolbar to pick a source.
                 var registry = sourceDialogViewModel.Result ?? new PropertyDefinitionsRegistry();
-
-                // MDI: every open tab is its own MainWindowViewModel (unchanged from the
-                // pre-MDI single-window app), all sharing the same registry/services by
-                // reference - so e.g. a theme/language change from any one tab's Options
-                // dialog is still immediately visible everywhere, exactly as before.
-                // MainWindowShellViewModel calls this once per new/opened tab.
-                //
-                // shellViewModel is assigned right after MainWindowShellViewModel finishes
-                // constructing. Its own constructor calls NewDocument() -> CreateDocument()
-                // synchronously (before that assignment runs), so the very first document is
-                // created while shellViewModel is still null - but the callback below is a
-                // closure over the *local variable*, not its value at that instant: it only
-                // actually reads shellViewModel when OpenDocumentInNewTab is later invoked (a
-                // "whole folder" scan hit from another file), by which point construction has
-                // long finished and shellViewModel is set - so every document, including the
-                // first, ends up correctly wired to the real shell instance.
-                MainWindowShellViewModel? shellViewModel = null;
-
-                MainWindowViewModel CreateDocument() => new(
-                    registry,
-                    propertySourceService,
-                    appOptionsService,
-                    appOptions,
-                    themeService,
-                    localizationService,
-                    uiElementIndex,
-                    openDocumentInNewTab: path => shellViewModel!.OpenDocument(path));
-
-                shellViewModel = new MainWindowShellViewModel(CreateDocument, appOptions, appOptionsService, localizationService);
-
                 var mainWindow = new MainWindow
                 {
-                    DataContext = shellViewModel,
+                    DataContext = CreateShell(
+                        registry, propertySourceService, appOptionsService, appOptions, themeService, localizationService, uiElementIndex),
                 };
 
                 desktop.MainWindow = mainWindow;
@@ -115,5 +79,55 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static MainWindowShellViewModel CreateShell(
+        PropertyDefinitionsRegistry registry, PropertySourceService propertySourceService, AppOptionsService appOptionsService,
+        AppOptions appOptions, ThemeService themeService, LocalizationService localizationService, UiElementIndexService uiElementIndex)
+    {
+        // MDI: every open tab is its own MainWindowViewModel (unchanged from the
+        // pre-MDI single-window app), all sharing the same registry/services by
+        // reference - so e.g. a theme/language change from any one tab's Options
+        // dialog is still immediately visible everywhere, exactly as before.
+        // MainWindowShellViewModel calls this once per new/opened tab.
+        //
+        // shellViewModel is assigned right after MainWindowShellViewModel finishes
+        // constructing. Its own constructor calls NewDocument() -> CreateDocument()
+        // synchronously (before that assignment runs), so the very first document is
+        // created while shellViewModel is still null - but the callback below is a
+        // closure over the *local variable*, not its value at that instant: it only
+        // actually reads shellViewModel when OpenDocumentInNewTab is later invoked (a
+        // "whole folder" scan hit from another file), by which point construction has
+        // long finished and shellViewModel is set - so every document, including the
+        // first, ends up correctly wired to the real shell instance.
+        MainWindowShellViewModel? shellViewModel = null;
+
+        MainWindowViewModel CreateDocument() => new(
+            registry,
+            propertySourceService,
+            appOptionsService,
+            appOptions,
+            themeService,
+            localizationService,
+            uiElementIndex,
+            openDocumentInNewTab: path => shellViewModel!.OpenDocument(path));
+
+        shellViewModel = new MainWindowShellViewModel(CreateDocument, appOptions, appOptionsService, localizationService);
+        return shellViewModel;
+    }
+
+    private static LocalizationService LoadLanguage(AppOptions appOptions, AppOptionsService appOptionsService)
+    {
+        var localizationService = new LocalizationService();
+        if (localizationService.MigratedLegacyPortuguese && appOptions.Language == "pt")
+        {
+            // The old "pt" texts were Brazilian Portuguese, now pt-BR (see LocalizationService).
+            appOptions.Language = "pt-BR";
+            appOptionsService.Save(appOptions);
+        }
+
+        localizationService.SetLanguage(appOptions.Language);
+
+        return localizationService;
     }
 }

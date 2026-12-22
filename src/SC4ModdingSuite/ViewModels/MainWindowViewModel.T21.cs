@@ -12,7 +12,7 @@ namespace SC4ModdingSuite.ViewModels;
 /// T21 Editor: only active/shown while <see cref="IsT21EditorMode"/> is selected (see
 /// <c>DbpfWorkspaceView.axaml</c>'s "T21 Editor" radio button and the panel bound to
 /// <c>IsT21EditorMode</c>). Edits a T21 Exemplar (Type 0x6534284A, Group
-/// <see cref="T21GroupId"/> - "Network Lots"/"Base Texture" Prop&amp;Flora placement
+/// <see cref="T21Constants.T21GroupId"/> - "Network Lots"/"Base Texture" Prop&amp;Flora placement
 /// exemplars) with a dedicated form instead of the raw Properties list, matching Jondor's
 /// own standalone "T21 Editor" tool (see the bundled "jondor-t21-editor-main" source, in
 /// particular <c>T21EditWindow.java</c> - every field and the on-disk property layout
@@ -432,7 +432,7 @@ public sealed partial class MainWindowViewModel
         foreach (var toggle in T21RotationToggles) toggle.IsSelected = value;
     }
 
-    /// <summary>Applies just an IID change (Group is always kept at <see cref="T21GroupId"/>), without touching any property - for when the person only wants to re-key the entry, mirroring Jondor's own free-standing IID field/editor.</summary>
+    /// <summary>Applies just an IID change (Group is always kept at <see cref="T21Constants.T21GroupId"/>), without touching any property - for when the person only wants to re-key the entry, mirroring Jondor's own free-standing IID field/editor.</summary>
     private void ApplyT21IidOnly()
     {
         if (SelectedEntry is null || SelectedExemplar is null)
@@ -462,7 +462,7 @@ public sealed partial class MainWindowViewModel
         }
 
         var current = SelectedEntry.Entry.TGI;
-        if (current.InstanceID == newInstance && current.GroupID == T21GroupId)
+        if (current.InstanceID == newInstance && current.GroupID == T21Constants.T21GroupId)
         {
             return;
         }
@@ -473,7 +473,7 @@ public sealed partial class MainWindowViewModel
         var newEntry = _service.ChangeEntryTgi(
             oldVm.Entry,
             current.TypeID,
-            T21GroupId,
+            T21Constants.T21GroupId,
             newInstance,
             randomizeGroup: false,
             randomizeInstance: false);

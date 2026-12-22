@@ -6,7 +6,7 @@ namespace SC4ModdingSuite.Models;
 /// <summary>
 /// Workarounds for two more confirmed bugs in csDBPF's compiled <c>DBPFFile</c> (filed
 /// upstream, no fix available yet - csDBPF ships as a compiled DLL with no source to
-/// patch directly, same situation as <see cref="ExemplarEncodeFix"/>):
+/// patch directly, same situation as <see cref="ExemplarEncodeWorkaround"/>):
 ///
 /// <list type="bullet">
 /// <item><description><b>RemoveEntry(int position)</b> reads

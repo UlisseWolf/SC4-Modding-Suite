@@ -183,23 +183,25 @@ public static class EntryDescriber
             var propertyId = kvp.Key;
             var prop = kvp.Value;
 
-            object[] values;
-            try
-            {
-                // GetData() is obsolete in favour of GetTypedData(), which returns the
-                // property's values as an array of their exact CLR type (byte[], uint[],
-                // float[], bool[], or char[] for STRING-typed properties - see csDBPF docs).
-                var data = prop.GetTypedData();
-                values = data is char[] chars
-                    ? new object[] { new string(chars) }
-                    : data.Cast<object>().ToArray();
-            }
-            catch
-            {
-                values = Array.Empty<object>();
-            }
+            AppendProperty(sb, propertyId, prop.DataType, TypedValues(prop), propertyRegistry);
+        }
+    }
 
-            AppendProperty(sb, propertyId, prop.DataType, values, propertyRegistry);
+    /// <summary>
+    /// A csDBPF property's values, empty if they can't be read. GetData() is obsolete in favour
+    /// of GetTypedData(), which returns an array of the values' exact CLR type (byte[], uint[],
+    /// float[], bool[], or char[] for STRING-typed properties - see csDBPF docs).
+    /// </summary>
+    private static object[] TypedValues(DBPFProperty property)
+    {
+        try
+        {
+            var data = property.GetTypedData();
+            return data is char[] chars ? new object[] { new string(chars) } : data.Cast<object>().ToArray();
+        }
+        catch
+        {
+            return Array.Empty<object>();
         }
     }
 
