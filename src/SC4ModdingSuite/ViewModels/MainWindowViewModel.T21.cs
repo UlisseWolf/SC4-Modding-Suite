@@ -245,23 +245,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        var copy = new T21ObjectRowViewModel
-        {
-            ObjectType = source.ObjectType,
-            Lod = source.Lod,
-            Flag = source.Flag,
-            Rotation = source.Rotation,
-            X = source.X,
-            Y = source.Y,
-            Z = source.Z,
-            XMin = source.XMin,
-            ZMin = source.ZMin,
-            XMax = source.XMax,
-            ZMax = source.ZMax,
-            ObjectKeyHex = source.ObjectKeyHex,
-            IidsText = source.IidsText,
-        };
-
+        var copy = source.Copy();
         var index = T21Objects.IndexOf(source);
         T21Objects.Insert(index + 1, copy);
         SelectedT21Object = copy;
@@ -323,10 +307,8 @@ public sealed partial class MainWindowViewModel
 
         if (!parsed.IsWellFormed)
         {
-            // Not (yet) a well-formed Exemplar this parser can make sense of - leave the
-            // form blank so the person can still fill it in and SAVE to build a brand-new
-            // T21 from scratch, same as Jondor's own initData() does for any exemplar that
-            // isn't already ExemplarType 0x21.
+            // SAVE refuses too: writing the form would lose what can't be read.
+            T21Status = $"This exemplar can't be read whole, so it can't be edited here: {parsed.Error}";
             return;
         }
 
@@ -345,7 +327,29 @@ public sealed partial class MainWindowViewModel
 
         var unknown = UnknownT21Objects().Count();
         T21Status = $"Loaded {T21Objects.Count} lot object(s)."
-            + (unknown > 0 ? $" {unknown} more can't be shown here; SAVE keeps them." : string.Empty);
+            + (unknown > 0 ? $" {unknown} more can't be shown here; SAVE keeps them." : string.Empty)
+            + MissingT21FieldsNote(parsed);
+    }
+
+    /// <summary>
+    /// The form has to show some value for these fields even when the T21 has none. SAVE adds
+    /// one only if it is changed, so the person is told which values are not really there.
+    /// </summary>
+    private string MissingT21FieldsNote(ParsedExemplar parsed)
+    {
+        if (T21NoLotConfig)
+        {
+            return string.Empty;
+        }
+
+        var missing = new[]
+        {
+            (T21Constants.TileIid, "tile IID"), (T21Constants.MinSlope, "min slope"), (T21Constants.MaxSlope, "max slope"),
+            (T21Constants.PatternSize, "pattern size"), (T21Constants.Flips, "flips"),
+        }.Where(field => parsed.Properties.All(p => p.Id != field.Item1)).Select(field => field.Item2).ToList();
+        return missing.Count == 0
+            ? string.Empty
+            : $" Not in this T21, shown with a default that is only saved if you change it: {string.Join(", ", missing)}.";
     }
 
     /// <summary>The T21 as it was when the form was filled in; null if the form started blank.</summary>
@@ -540,6 +544,12 @@ public sealed partial class MainWindowViewModel
                 return;
             }
 
+            if (_t21Source is not null && !HasSameT21Objects(_t21Source, current))
+            {
+                T21Status = "Could not save: the lot objects were changed in the Properties panel while this form had changes too. Select the entry again to load them.";
+                return;
+            }
+
             if (T21PropertyMerge.Apply(current.Properties, _t21Loaded, edited) is { } properties)
             {
                 _service.ReplaceAllProperties(exemplar, properties);
@@ -553,14 +563,45 @@ public sealed partial class MainWindowViewModel
 
         ApplyT21NewTgiIfNeeded(newInstance);
         RefreshPropertiesAfterEdit();
-        ReloadT21FormAfterSave();
+        ReloadT21Form();
 
         T21Status = $"Saved ({T21Objects.Count} lot object(s)). Remember to save the file.";
         StatusMessage = $"T21 '{T21Name}' saved (remember to save the file).";
     }
 
+    private static bool HasSameT21Objects(ParsedExemplar a, ParsedExemplar b) =>
+        T21PropertyMerge.AreSame(
+            T21ObjectProperties(a).Select(ExemplarBinaryParser.ToDbpfProperty).ToList(),
+            T21ObjectProperties(b).Select(ExemplarBinaryParser.ToDbpfProperty).ToList());
+
+    /// <summary>
+    /// After an edit in the Properties panel: shows it in the form too, unless the form has
+    /// changes of its own that this would throw away.
+    /// </summary>
+    private void ReloadT21FormIfUnchanged()
+    {
+        if (SelectedEntry is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!T21PropertyMerge.AreSame(_t21Loaded, BuildT21Properties(SelectedEntry.Entry.TGI.InstanceID)))
+            {
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            return; // A field holds something that isn't a number: a change not saved yet.
+        }
+
+        ReloadT21Form();
+    }
+
     /// <summary>The next SAVE must compare the form with what was just written, not with what was there before.</summary>
-    private void ReloadT21FormAfterSave()
+    private void ReloadT21Form()
     {
         var selected = SelectedT21Object is { } row ? T21Objects.IndexOf(row) : -1;
         LoadT21EditorForSelectedEntry();
@@ -603,8 +644,8 @@ public sealed partial class MainWindowViewModel
 
         properties.Add(NewLong(T21Constants.Pattern, DBPFProperty.PropertyDataType.UINT8, pattern));
 
-        properties.Add(NewLong(T21Constants.Zones, DBPFProperty.PropertyDataType.UINT8, SelectedT21Codes(T21ZoneToggles, T21Constants.Zones)));
-        properties.Add(NewLong(T21Constants.Wealths, DBPFProperty.PropertyDataType.UINT8, SelectedT21Codes(T21WealthToggles, T21Constants.Wealths)));
+        AddT21Codes(properties, T21Constants.Zones, T21ZoneToggles);
+        AddT21Codes(properties, T21Constants.Wealths, T21WealthToggles);
 
         var flipsIndex = Math.Max(0, T21Constants.FlipOptions.ToList().IndexOf(T21FlipsSelected));
         properties.Add(NewLong(T21Constants.Flips, DBPFProperty.PropertyDataType.UINT8, flipsIndex));
@@ -647,20 +688,31 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>
     /// The selected codes, and those of the loaded T21 that have no toggle. The property can't
-    /// be empty: with none selected, it is the first one.
+    /// be empty: with none selected it is the first code, or stays missing if the loaded T21
+    /// doesn't have it.
     /// </summary>
-    private long[] SelectedT21Codes(IReadOnlyList<T21ToggleViewModel> toggles, uint propertyId)
+    private void AddT21Codes(List<DBPFProperty> properties, uint propertyId, IReadOnlyList<T21ToggleViewModel> toggles)
     {
         var codes = toggles.Where(t => t.IsSelected).Select(t => (long)t.Code)
             .Concat(LoadedT21Numbers(propertyId).Where(code => code < 0 || code >= toggles.Count))
             .ToArray();
-        return codes.Length > 0 ? codes : new[] { (long)toggles[0].Code };
+        if (codes.Length == 0)
+        {
+            if (_t21Source is not null && _t21Source.Properties.All(p => p.Id != propertyId))
+            {
+                return;
+            }
+
+            codes = new[] { (long)toggles[0].Code };
+        }
+
+        properties.Add(NewLong(propertyId, DBPFProperty.PropertyDataType.UINT8, codes));
     }
 
     private static long WithBit(long value, int bit, bool isSet) => isSet ? value | (1L << bit) : value & ~(1L << bit);
 
     private static DBPFPropertyFloat NewSlope(uint id, string text) =>
-        new(new[] { float.Parse(text, CultureInfo.InvariantCulture) }, DBPF.Encoding.Binary) { ID = id };
+        new(new[] { float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture) }, DBPF.Encoding.Binary) { ID = id };
 
     private static DBPFPropertyLong NewLong(uint id, DBPFProperty.PropertyDataType type, long value) =>
         new(type, new[] { value }, DBPF.Encoding.Binary) { ID = id };
