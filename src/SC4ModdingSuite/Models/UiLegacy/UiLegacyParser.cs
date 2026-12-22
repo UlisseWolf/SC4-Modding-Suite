@@ -193,6 +193,10 @@ public sealed class UiLegacyNode
 /// Port of Ilive Reader's <c>CUIParse::Parse</c>/<c>Encode</c> (<c>or_dat/sim019.cpp</c>) -
 /// same tag grammar, same quote-aware tokenizing (<c>FindWord</c>: a delimiter inside
 /// <c>"..."</c> doesn't split), so files round-trip byte-for-byte compatible.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// </para>
 /// </summary>
 public static class UiLegacyParser
 {

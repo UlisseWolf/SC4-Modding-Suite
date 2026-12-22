@@ -16,7 +16,8 @@ namespace SC4ModdingSuite.Models;
 /// (<see cref="McoCodec"/>/<see cref="LdCodec"/>), and <b>LEV</b>
 /// (<see cref="LevCodec"/> - shares this Type ID with LTEXT/WAV/XA, see
 /// <see cref="EntryTypeClassifier.IsLtextWavXaType"/>) are fully editable: the reference
-/// implementation has a complete Decode+Encode pair for all four.</description></item>
+/// implementation has a complete Decode+Encode pair for all but MCO, whose twelve plain numbers
+/// can be written back without one.</description></item>
 /// <item><description><b>HLS</b>, <b>AVP</b>, and <b>SC4Path</b>
 /// (<see cref="HlsCodec"/>/<see cref="F1bCodec"/>/<see cref="Sc4PathCodec"/>) are decoded
 /// but read-only: Ilive Reader's own <c>_hls</c>/<c>_f1b</c>/<c>_path</c> classes only

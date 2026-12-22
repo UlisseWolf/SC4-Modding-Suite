@@ -31,6 +31,11 @@ namespace SC4ModdingSuite.Models;
 /// so nothing stays locked; saving goes through <see cref="DbpfWriter"/>, which opens the
 /// file itself.
 /// </para>
+///
+/// <para>
+/// Confidence of the index layout: <b>probable</b>. It is the one <see cref="DbpfWriter"/> follows;
+/// not checked on real files.
+/// </para>
 /// </summary>
 public static class DbpfFileReader
 {

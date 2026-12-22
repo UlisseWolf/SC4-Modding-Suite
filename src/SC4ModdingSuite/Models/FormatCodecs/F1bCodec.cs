@@ -16,6 +16,11 @@ namespace SC4ModdingSuite.Models;
 /// implementation doesn't fully understand this format well enough to write it back out.
 /// This only reproduces what's confirmed, not the unnamed fields (see
 /// <see cref="KnownFormats"/>'s note on TLO/LDAT/EFFDIR/MAD).
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// Read-only, so an error here can show a wrong value but not damage a file.
+/// </para>
 /// </summary>
 public static class F1bCodec
 {

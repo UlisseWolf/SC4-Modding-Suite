@@ -28,6 +28,10 @@ namespace SC4ModdingSuite.Models;
 /// Reader, <c>DBPFTGI.UI</c> in csDBPF, which already has a dedicated
 /// <see cref="DBPFEntryUI"/> class for it) - so this class does **not** special-case it
 /// to "Unknown" the way an earlier version of this app incorrectly did.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// </para>
 /// </summary>
 public static class EntryTypeClassifier
 {

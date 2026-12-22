@@ -16,6 +16,10 @@ namespace SC4ModdingSuite.Models;
 /// chunk's actual content has been written, exactly like the original's
 /// "SeekToEnd/Write(size)/Seek(back)/Write(actual size)/SeekToEnd" pattern.
 /// </para>
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// </para>
 /// </summary>
 public static class S3DWriter
 {

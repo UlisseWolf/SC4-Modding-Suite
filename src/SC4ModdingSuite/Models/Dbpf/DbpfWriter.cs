@@ -44,6 +44,11 @@ namespace SC4ModdingSuite.Models;
 /// <see cref="DbpfService.SetEntryCompression"/>) is written out correctly without any
 /// further action needed from the caller.
 /// </para>
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; the tests check packages they
+/// build themselves, not real files.
+/// </para>
 /// </summary>
 public static class DbpfWriter
 {

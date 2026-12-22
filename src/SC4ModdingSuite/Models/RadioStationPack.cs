@@ -26,6 +26,11 @@ namespace SC4ModdingSuite.Models;
 ///
 /// The song list gives every audio entry its file name; the DLL uses the name for the
 /// game's playlist, so an audio entry missing from the list plays as "Song N".
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the DLL's own layout; not checked here on packs made by
+/// other tools.
+/// </para>
 /// </summary>
 public static class RadioStationPack
 {

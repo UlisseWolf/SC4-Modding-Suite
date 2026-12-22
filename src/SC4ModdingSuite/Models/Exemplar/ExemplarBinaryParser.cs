@@ -53,6 +53,11 @@ public sealed record ParsedExemplar
 /// <c>Occupant Size=Float32:3:{15.997,43.539001,20.351999}</c> came out as 15997, ...;
 /// everything here is parsed with <see cref="CultureInfo.InvariantCulture"/>.
 /// </para>
+///
+/// <para>
+/// Confidence: the order of the parent cohort in text exemplars is <b>verified</b> in the game's
+/// code; the rest is <b>probable</b>, as no check on real files is recorded.
+/// </para>
 /// </summary>
 public static class ExemplarBinaryParser
 {

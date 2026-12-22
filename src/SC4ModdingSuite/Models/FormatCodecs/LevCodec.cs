@@ -12,6 +12,11 @@ namespace SC4ModdingSuite.Models;
 /// row is column titles (tab-separated, CRLF-terminated), each following row is that
 /// many tab-separated values (one column each), until the next <c>#</c> or the end of the
 /// content.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// SAVE is off if it would change an unedited entry (see <see cref="LosslessSave"/>).
+/// </para>
 /// </summary>
 public static class LevCodec
 {
