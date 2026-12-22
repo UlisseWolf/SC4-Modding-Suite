@@ -330,9 +330,10 @@ public sealed class DbpfService
     /// <summary>
     /// Saves the package to a new file path, creating it if needed. See <see cref="Save"/>
     /// for why this uses <see cref="DbpfWriter"/> instead of csDBPF's own SaveAs. Unlike
-    /// <see cref="Save"/>, this is always allowed even for a package originally opened
+    /// <see cref="Save"/>, this is allowed even for a package originally opened
     /// from a protected file name - "Save As..." to a *different* file/name is
-    /// exactly the escape hatch <see cref="ProtectedFileNames"/> exists to force.
+    /// exactly the escape hatch <see cref="ProtectedFileNames"/> exists to force. Choosing
+    /// an existing protected file as the target is refused by <see cref="DbpfWriter"/>.
     /// </summary>
     public void SaveAs(string path)
     {

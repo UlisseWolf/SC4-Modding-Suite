@@ -25,4 +25,22 @@ public static class ProtectedFileNames
 
     public static bool IsProtected(string? path) =>
         path is not null && Names.Contains(Path.GetFileName(path));
+
+    /// <summary>
+    /// Throws if writing to <paramref name="path"/> would replace an existing protected file.
+    /// Called by the code that actually writes, so that no route (Save As, merge, convert, the
+    /// MCP write tools, ...) can skip it. Creating a new file with one of these names is
+    /// allowed: nothing is lost.
+    /// </summary>
+    public static void ThrowIfReplacing(string path)
+    {
+        // GetFullPath first: Windows ignores trailing dots and spaces, so "SimCity_1.dat."
+        // would otherwise reach the real file under a name that isn't in the list.
+        var fullPath = Path.GetFullPath(path);
+        if (IsProtected(fullPath) && File.Exists(fullPath))
+        {
+            throw new InvalidOperationException(
+                $"{Path.GetFileName(fullPath)} is a protected SC4 system file and cannot be replaced: choose another file name.");
+        }
+    }
 }

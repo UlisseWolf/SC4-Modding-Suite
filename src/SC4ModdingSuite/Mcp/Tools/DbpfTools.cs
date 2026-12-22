@@ -944,6 +944,8 @@ internal static class DbpfTools
         entry.Decode();
         var image = fsh.Image ?? throw new InvalidOperationException($"Entry {ToolHelpers.TgiText(tgi)} decoded but has no image data.");
 
+        ProtectedFileNames.ThrowIfReplacing(outputPath);
+
         var directory = Path.GetDirectoryName(Path.GetFullPath(outputPath));
         if (!string.IsNullOrEmpty(directory))
         {

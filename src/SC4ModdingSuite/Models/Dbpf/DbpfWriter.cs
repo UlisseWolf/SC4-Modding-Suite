@@ -73,6 +73,8 @@ public static class DbpfWriter
     /// </summary>
     public static void WritePackage(IEnumerable<DBPFEntry> sourceEntries, string path)
     {
+        ProtectedFileNames.ThrowIfReplacing(path);
+
         // Any pre-existing Directory entry is always discarded and rebuilt fresh below,
         // exactly like Ilive Reader does on every save (RebuildDirectory/GenerateDirectory).
         var entries = sourceEntries.Where(e => !IsDirectoryEntry(e)).ToList();
