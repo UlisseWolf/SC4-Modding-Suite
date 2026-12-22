@@ -267,6 +267,8 @@ All write tools accept `outputPath` (required), `overwrite` (replace an existing
 entirely), and `merge` (keep existing entries at `outputPath` not addressed by this call,
 replace/append by TGI). If `outputPath` already exists and neither is set, the call fails
 rather than silently overwriting. Duplicate TGIs within one call's `entries` are rejected.
+SC4's own `SimCity_1.dat`–`SimCity_5.dat` and `SimCityLocale.dat` are never replaced, not even
+with `overwrite` or `merge`: the call fails and the file stays as it was.
 
 | Tool | What it does | Backed by |
 |---|---|---|

@@ -480,6 +480,8 @@ public static class RadioStationPack
     /// <summary>Writes a DBPF 1.0 file with index 7.0, nothing compressed - the layout the DLL reads.</summary>
     public static void WritePack(string path, IReadOnlyList<(uint Type, uint Instance, byte[] Data)> entries)
     {
+        ProtectedFileNames.ThrowIfReplacing(path);
+
         const int headerSize = 0x60;
         long total = headerSize + entries.Sum(e => (long)e.Data.Length) + entries.Count * 20L;
         if (total >= uint.MaxValue)

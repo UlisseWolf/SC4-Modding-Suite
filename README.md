@@ -88,7 +88,8 @@ Pre-built, self-contained binaries (no .NET installation needed) are published o
 
 - **Open / New / Save / Save As** with a dedicated package writer ported from Ilive Reader.
   SC4's core `SimCity_1.dat`–`SimCity_5.dat` and `SimCityLocale.dat` open normally, but
-  in-place saving is blocked (use *Save As*), protecting your game installation.
+  the application never overwrites them (use *Save As* with another name), protecting your
+  game installation. This also applies to the MCP write tools.
 - **Browse every entry** with type classification, TGI, size and compression state; filter
   by Type, Group or Instance.
 - **TGI Editor:** masked batch edits (`#` keeps the existing digit) across many entries, or
