@@ -12,6 +12,22 @@ public sealed class SharedTypeTests
 {
     private static readonly TGI Tgi = TgiFactory.Exact(EntryTypeIds.LtextWavXaLev, 7, 8);
 
+    /// <summary>Marked as compressed, but cut off: decompressing it fails.</summary>
+    public static byte[] Corrupt() => csDBPF.QFS.Compress(TestPackages.Data(1))![..20];
+
+    [Fact]
+    public void An_entry_that_can_not_be_decompressed_is_not_an_ltext_and_does_not_throw()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("a.dat");
+        TestPackages.NewPackage((Tgi, Corrupt(), false)).SaveAs(path);
+        var entry = TestPackages.Entry(DbpfFileReader.Open(path), Tgi);
+
+        Assert.ThrowsAny<Exception>(() => RawEntryBytes.GetDecompressed(entry));
+        Assert.False(EntryTypeClassifier.IsLtext(entry));
+        Assert.Equal(".bin", EntryExporter.ExtensionFor(entry));
+    }
+
     [Theory]
     [InlineData("\u0002\0\0\u0010H\0i\0", "Hi", ".txt")]
     [InlineData("\0\0\0\u0010", "", ".txt")]

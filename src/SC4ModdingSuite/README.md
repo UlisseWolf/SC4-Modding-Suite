@@ -350,7 +350,8 @@ text and saving it destroyed the table. `EntryTypeClassifier.IsLtext` looks at t
 csDBPF hides every error while it opens a file. A file that isn't a DBPF package looks like an
 empty one, and an exemplar of zero bytes makes it drop that entry and all those after it, which
 the next save would then delete. `DbpfFileReader` compares the entries with the file's own
-index and refuses to open such a file, naming the first entry that can't be read.
+index and refuses to open such a file, naming the first entry that can't be read. It also
+refuses a file whose index puts an entry's data outside the file.
 
 ### Not yet covered
 

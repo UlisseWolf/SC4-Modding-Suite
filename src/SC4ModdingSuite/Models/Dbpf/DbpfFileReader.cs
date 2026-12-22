@@ -36,9 +36,25 @@ public static class DbpfFileReader
 {
     private static ReadOnlySpan<byte> Signature => "DBPF"u8;
 
-    private readonly record struct IndexRecord(uint Type, uint Group, uint Instance, uint Offset);
+    private readonly record struct IndexRecord(uint Type, uint Group, uint Instance, uint Offset, uint Size)
+    {
+        public override string ToString() => $"{Type:X8}-{Group:X8}-{Instance:X8}";
+    }
 
+    /// <exception cref="InvalidDataException">The file isn't a package that can be read whole. The message names it.</exception>
     public static DBPFFile Open(string path)
+    {
+        try
+        {
+            return Read(path);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)}: {ex.Message}", ex);
+        }
+    }
+
+    private static DBPFFile Read(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var index = ReadIndex(stream);
@@ -83,11 +99,20 @@ public static class DbpfFileReader
         stream.ReadExactly(table);
         for (var at = 0; at < table.Length; at += DbpfWriter.IndexEntrySize)
         {
-            records.Add(new IndexRecord(
+            var record = new IndexRecord(
                 LittleEndian.ToUInt32(table, at),
                 LittleEndian.ToUInt32(table, at + 4),
                 LittleEndian.ToUInt32(table, at + 8),
-                LittleEndian.ToUInt32(table, at + 12)));
+                LittleEndian.ToUInt32(table, at + 12),
+                LittleEndian.ToUInt32(table, at + 16));
+
+            // csDBPF gives such an entry no data, or part of the next ones, without an error.
+            if (record.Size > 0 && record.Offset + (long)record.Size > stream.Length)
+            {
+                throw new InvalidDataException($"The package is damaged: the data of entry {record} is outside the file.");
+            }
+
+            records.Add(record);
         }
 
         return records;
@@ -102,7 +127,7 @@ public static class DbpfFileReader
         }
 
         var problem = read < index.Count
-            ? $" The first one that can't be read is {index[read].Type:X8}-{index[read].Group:X8}-{index[read].Instance:X8}."
+            ? $" The first one that can't be read is {index[read]}."
             : string.Empty;
         throw new InvalidDataException(
             $"Only {read} of the {index.Count} entries can be read, so the package was not opened: saving it would lose the others.{problem}");

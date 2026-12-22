@@ -75,7 +75,11 @@ public static class EntryTypeClassifier
     /// </summary>
     public static bool IsLtext(DBPFEntry entry) => ReadLtext(entry) is not null;
 
-    /// <summary>The entry's text, or null if it isn't an LTEXT (see <see cref="IsLtext"/>).</summary>
+    /// <summary>
+    /// The entry's text, or null if it isn't an LTEXT (see <see cref="IsLtext"/>). Also null if
+    /// its data can't be decompressed: this is asked while the window is being drawn, where an
+    /// error would close the application. The preview then reads the data and reports the error.
+    /// </summary>
     public static string? ReadLtext(DBPFEntry entry)
     {
         if (!IsLtextWavXaType(entry.TGI))
@@ -83,7 +87,16 @@ public static class EntryTypeClassifier
             return null;
         }
 
-        var bytes = RawEntryBytes.GetDecompressed(entry);
+        byte[]? bytes;
+        try
+        {
+            bytes = RawEntryBytes.GetDecompressed(entry);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
         return LooksLikeRiffWav(bytes) ? null : TryDecodeAsLtext(bytes);
     }
 

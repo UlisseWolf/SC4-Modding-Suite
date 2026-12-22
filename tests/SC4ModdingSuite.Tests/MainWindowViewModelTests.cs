@@ -138,6 +138,31 @@ public sealed class MainWindowViewModelTests
         new byte[] { 5, 0, 0, 0x10 }.Concat(Encoding.Unicode.GetBytes("Hello")).Concat(new byte[100]).ToArray();
 
     [Fact]
+    public void An_entry_that_can_not_be_decompressed_can_be_selected()
+    {
+        using var folder = new TempFolder();
+        var text = TgiFactory.Exact(EntryTypeIds.LtextWavXaLev, 9, 8);
+        var viewModel = Open(folder, (text, LtextWithHello, false), (Lev, SharedTypeTests.Corrupt(), false));
+        viewModel.SelectEntryByTgi(text);
+        viewModel.SelectEntryByTgi(Lev);
+        Assert.False(viewModel.IsLtextEntrySelected || viewModel.ShowLtextEditor);
+        Assert.Empty(viewModel.LtextEditText);
+        Assert.Contains("ERROR", viewModel.SimplePreviewLabel);
+    }
+
+    [Fact]
+    public void Group_patch_leaves_the_directory_alone()
+    {
+        using var folder = new TempFolder();
+        var viewModel = Open(folder, (TgiFactory.Exact(EntryTypeIds.Lua, 1, 1), TestPackages.Data(1), true));
+        Assert.Equal(2, viewModel.Service.Entries.Count);
+        var dialog = new GroupPatchDialogViewModel(viewModel, viewModel.Service.Entries) { NewGroupHex = "9" };
+        dialog.ApplyCommand.Execute(null);
+        Assert.StartsWith("Patched Group ID on 1 entry", dialog.StatusMessage);
+        TestPackages.AssertHolds(viewModel.Service.CurrentFile!, (TgiFactory.Exact(EntryTypeIds.Lua, 9, 1), TestPackages.Data(1)));
+    }
+
+    [Fact]
     public void Options_that_can_not_be_saved_are_reported()
     {
         // A folder with the name of the options file makes writing it fail on every system.
