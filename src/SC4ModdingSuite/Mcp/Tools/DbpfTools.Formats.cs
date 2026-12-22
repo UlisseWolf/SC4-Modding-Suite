@@ -77,7 +77,8 @@ internal static partial class DbpfTools
                 ("type", "string", "Type ID hex (used with group/instance instead of tgi).", false),
                 ("group", "string", "Group ID hex.", false),
                 ("instance", "string", "Instance ID hex.", false),
-                ("outputPath", "string", "Where to write the .png file.", true)),
+                ("outputPath", "string", "Where to write the .png file. Fails if the file exists, unless overwrite is true.", true),
+                ("overwrite", "boolean", "Replace an existing file at outputPath (default false).", false)),
             ExportFshPng));
     }
 
@@ -435,6 +436,15 @@ internal static partial class DbpfTools
         var image = fsh.Image ?? throw new InvalidOperationException($"Entry {ToolHelpers.TgiText(tgi)} decoded but has no image data.");
 
         ProtectedFileNames.ThrowIfReplacing(outputPath);
+        if (string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("outputPath is the package itself: the picture would replace it.");
+        }
+
+        if (File.Exists(outputPath) && args?["overwrite"]?.GetValue<bool>() != true)
+        {
+            throw new InvalidOperationException($"{outputPath} already exists: pass overwrite=true to replace it.");
+        }
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(outputPath));
         if (!string.IsNullOrEmpty(directory))

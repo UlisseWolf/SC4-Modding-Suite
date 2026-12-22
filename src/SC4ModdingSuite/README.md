@@ -255,7 +255,7 @@ A Group or Instance of `00000000` is taken literally. csDBPF itself doesn't do t
 | `read_lev` | Header + every `#`-delimited table section | `LevCodec` |
 | `read_ui` | Legacy UI element tree (IID/id/caption/props, recursive) | `UiLegacyParser` |
 | `read_s3d` | Model metadata: vertex/material/mesh-group counts, material texture refs | `S3DParser` (no geometry export - matches dbpf-mcp's own scope) |
-| `export_fsh_png` | Decodes an FSH entry's first image, writes it as a `.png` | `DBPFEntryFSH.Image` + SixLabors |
+| `export_fsh_png` | Decodes an FSH entry's first image, writes it as a `.png`; fails if the file exists, unless `overwrite` is true | `DBPFEntryFSH.Image` + SixLabors |
 | `read_radio_pack` | SC4Radio-Station `.sc4radio` pack: every song/DJ/jingle/commercial with file name, ID3 tags and length, the logo format, and problems that would stop the DLL playing part of it | `RadioStationPack` |
 
 #### Write
