@@ -102,8 +102,14 @@ public sealed class GroupPatchDialogViewModel : ViewModelBase
         var changing = _edit.Current.ToHashSet();
         var taken = _document.Service.Entries.Where(e => !changing.Contains(e))
             .Select(e => (e.TGI.TypeID, e.TGI.GroupID, e.TGI.InstanceID)).ToHashSet();
-        return _edit.Current
-            .Select(e => TgiFactory.Exact(e.TGI.TypeID, newGroup, e.TGI.InstanceID))
-            .FirstOrDefault(tgi => !taken.Add((tgi.TypeID, tgi.GroupID, tgi.InstanceID)));
+        foreach (var entry in _edit.Current)
+        {
+            if (!taken.Add((entry.TGI.TypeID, newGroup, entry.TGI.InstanceID)))
+            {
+                return TgiFactory.Exact(entry.TGI.TypeID, newGroup, entry.TGI.InstanceID);
+            }
+        }
+
+        return null;
     }
 }

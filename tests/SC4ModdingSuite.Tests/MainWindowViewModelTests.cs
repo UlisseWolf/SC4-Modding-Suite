@@ -87,8 +87,12 @@ public sealed class MainWindowViewModelTests
         using var folder = new TempFolder();
         var viewModel = Open(folder,
             (Lot, LotData, false),
-            (LotWithMoreData, LotData.Concat(new byte[5]).ToArray(), false),
-            (Lev, Encoding.Latin1.GetBytes("H\r\n#\tA\tB\r\n\t1\r\n\t2\t3\r\n"), false));
+            (LotWithMoreData, LotData.Concat(new byte[5]).ToArray(), false));
+
+        // Added after opening: in a file from disk, csDBPF takes every LEV for an LTEXT and the
+        // grid doesn't appear.
+        viewModel.Service.AddNewEntry(Lev, Encoding.Latin1.GetBytes("H\r\n#\tA\tB\r\n\t1\r\n\t2\t3\r\n"), compress: false);
+        viewModel.ReloadEntries();
         var save = new Button(viewModel.SaveStructuredFormatCommand);
 
         viewModel.SelectEntryByTgi(Lot);
