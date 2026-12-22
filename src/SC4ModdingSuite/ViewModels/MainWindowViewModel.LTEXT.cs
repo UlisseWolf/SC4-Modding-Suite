@@ -72,7 +72,7 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>True while the selected entry is something this panel can actually save (a real, writable DBPFEntryLTEXT).</summary>
-    public bool IsLtextEntrySelected => SelectedEntry?.Entry is DBPFEntryLTEXT;
+    public bool IsLtextEntrySelected => SelectedEntry?.Entry is DBPFEntryLTEXT entry && EntryTypeClassifier.IsLtext(entry);
 
     /// <summary>
     /// Whether the third panel (Grid.Column="2" in DbpfWorkspaceView.axaml) should show the
@@ -107,42 +107,12 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// Shared "does this entry belong to the LTEXT family" test - same rule
-    /// <c>MatchesCurrentEditorMode</c> uses to build the filtered entry list for "LTEXT
-    /// Editor" mode: a genuine <see cref="DBPFEntryLTEXT"/>, or a "special"/non-standard-
-    /// group entry under the shared WAV/LTEXT/XA Type ID that decodes as the LTEXT binary
-    /// layout (see <see cref="EntryTypeClassifier"/>) without looking like a RIFF/WAVE file.
+    /// Whether the entry is an LTEXT, whatever class csDBPF gave it
+    /// (see <see cref="EntryTypeClassifier.IsLtext"/>).
     /// </summary>
-    private static bool IsLtextFamilyEntry(EntryItemViewModel vm)
-    {
-        var tgi = vm.Entry.TGI;
+    private static bool IsLtextFamilyEntry(EntryItemViewModel vm) => EntryTypeClassifier.IsLtext(vm.Entry);
 
-        if (!EntryTypeClassifier.IsLtextWavXaType(tgi))
-        {
-            return vm.Entry is DBPFEntryLTEXT;
-        }
-
-        if (vm.Entry is DBPFEntryLTEXT)
-        {
-            return true;
-        }
-
-        var bytes = RawEntryBytes.GetDecompressed(vm.Entry);
-        return !EntryTypeClassifier.LooksLikeRiffWav(bytes) && EntryTypeClassifier.TryDecodeAsLtext(bytes) is not null;
-    }
-
-    /// <summary>Best-effort text for any LTEXT-family entry, whether or not csDBPF decoded it as a real DBPFEntryLTEXT (see <see cref="IsLtextFamilyEntry"/>).</summary>
-    private static string? GetLtextText(DBPFEntry entry)
-    {
-        if (entry is DBPFEntryLTEXT ltext)
-        {
-            entry.Decode();
-            return ltext.Text;
-        }
-
-        var bytes = RawEntryBytes.GetDecompressed(entry);
-        return EntryTypeClassifier.LooksLikeRiffWav(bytes) ? null : EntryTypeClassifier.TryDecodeAsLtext(bytes);
-    }
+    private static string? GetLtextText(DBPFEntry entry) => EntryTypeClassifier.ReadLtext(entry);
 
     /// <summary>
     /// Refreshes <see cref="LtextEditText"/> for the newly-selected entry - called from
@@ -197,7 +167,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void SaveLtextFile()
     {
-        if (SelectedEntry?.Entry is not DBPFEntryLTEXT ltext)
+        if (!IsLtextEntrySelected || SelectedEntry?.Entry is not { } ltext)
         {
             StatusMessage = "Select an LTEXT entry first.";
             return;
@@ -235,7 +205,7 @@ public sealed partial class MainWindowViewModel
 
         try
         {
-            if (SelectedEntry?.Entry is DBPFEntryLTEXT)
+            if (IsLtextEntrySelected && SelectedEntry is not null)
             {
                 _service.UpsertLtextEntry(SelectedEntry.Entry.TGI, LtextEditText);
                 SelectedEntry.Refresh();

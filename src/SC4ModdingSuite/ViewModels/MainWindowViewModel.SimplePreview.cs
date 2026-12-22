@@ -127,9 +127,8 @@ public sealed partial class MainWindowViewModel
     {
         switch (entry)
         {
-            case DBPFEntryLTEXT ltext:
-                entry.Decode();
-                SetSimplePreview("LTEXT TEXT", ltext.Text ?? string.Empty);
+            case DBPFEntryLTEXT when EntryTypeClassifier.ReadLtext(entry) is { } text:
+                SetSimplePreview("LTEXT TEXT", text);
                 break;
 
             case DBPFEntryUI ui:
@@ -272,6 +271,12 @@ public sealed partial class MainWindowViewModel
             LoadLev(levData);
             LockGridUnless(LosslessSave.IsPossible(bytes, levData));
             SetSimplePreview("LEV - Level Table (raw bytes)", Encoding.Latin1.GetString(bytes));
+            return;
+        }
+
+        if (EntryTypeClassifier.LooksLikePlainText(bytes))
+        {
+            SetSimplePreview("TEXT", Encoding.UTF8.GetString(bytes!));
             return;
         }
 

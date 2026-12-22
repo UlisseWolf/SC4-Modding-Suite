@@ -246,7 +246,7 @@ A Group or Instance of `00000000` is taken literally. csDBPF itself doesn't do t
 | `summarize_package` | Entry counts by type, a few notable named Exemplars | `DbpfService` + `ExemplarBinaryParser` |
 | `explain_entry` | Human-readable description (same text this app's own Details panel shows) | `EntryDescriber` |
 | `read_exemplar` / `read_cohort` | Full property list: ID, name (needs `propertyRegistryPath`), type, values | `ExemplarBinaryParser` + `PropertyDefinitionsRegistry` |
-| `read_ltext` | Plain string value | `DBPFEntryLTEXT` / `EntryTypeClassifier` |
+| `read_ltext` | Plain string value | `EntryTypeClassifier` |
 | `read_trk` | Header + full field list (incl. XA/TLO/HLS cross-references) | `TkdCodec` (ported from Ilive Reader's real `_tkd::DecodeTKD`) |
 | `read_mco` | FSH texture + F1B animation-viewpoint references | `McoCodec` |
 | `read_ld` | Lot dimensions/wealth/type + required-plugin list | `LdCodec` |
@@ -338,6 +338,12 @@ packs use Instance `00000000`. csDBPF treats it specially in three places, all w
    index and puts them back.
 3. **`TGI.Matches` reads a zero as "any value".** Replacing or removing a UI entry could hit
    another entry that only shared its Group and Instance. `IsExactly` compares all three.
+
+### LEV and XA taken for LTEXT
+
+LTEXT, WAV, LEV and XA share Type `2026960B`. csDBPF gives everything outside the WAV group its
+LTEXT class, with a null text if the bytes are something else, so a LEV looked like an empty
+text and saving it destroyed the table. `EntryTypeClassifier.IsLtext` looks at the bytes.
 
 ### Files csDBPF can't read whole
 

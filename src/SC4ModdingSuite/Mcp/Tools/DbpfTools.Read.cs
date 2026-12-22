@@ -242,21 +242,9 @@ internal static partial class DbpfTools
         var service = OpenPackage(path);
         var entry = FindEntry(service, tgi);
 
-        string? text;
-        if (entry is DBPFEntryLTEXT ltext)
+        if (EntryTypeClassifier.ReadLtext(entry) is not { } text)
         {
-            entry.Decode();
-            text = ltext.Text;
-        }
-        else
-        {
-            var bytes = RawEntryBytes.GetDecompressed(entry);
-            text = EntryTypeClassifier.LooksLikeRiffWav(bytes) ? null : EntryTypeClassifier.TryDecodeAsLtext(bytes);
-        }
-
-        if (text is null)
-        {
-            throw new InvalidOperationException($"Entry {ToolHelpers.TgiText(tgi)} doesn't decode as LTEXT (it may be WAV/XA audio, which shares this Type ID).");
+            throw new InvalidOperationException($"Entry {ToolHelpers.TgiText(tgi)} doesn't decode as LTEXT (it may be WAV/XA audio or a LEV table, which share this Type ID).");
         }
 
         return new JsonObject

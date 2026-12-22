@@ -40,9 +40,9 @@ public static class EntryDescriber
                 DescribeExemplar(sb, exmp, propertyRegistry);
                 break;
 
-            case DBPFEntryLTEXT ltext:
+            case DBPFEntryLTEXT when EntryTypeClassifier.ReadLtext(entry) is { } text:
                 sb.AppendLine("--- LTEXT ---");
-                sb.AppendLine(ltext.Text);
+                sb.AppendLine(text);
                 break;
 
             case DBPFEntryUI ui:

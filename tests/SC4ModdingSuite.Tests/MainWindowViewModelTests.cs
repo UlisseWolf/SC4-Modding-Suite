@@ -87,12 +87,8 @@ public sealed class MainWindowViewModelTests
         using var folder = new TempFolder();
         var viewModel = Open(folder,
             (Lot, LotData, false),
-            (LotWithMoreData, LotData.Concat(new byte[5]).ToArray(), false));
-
-        // Added after opening: in a file from disk, csDBPF takes every LEV for an LTEXT and the
-        // grid doesn't appear.
-        viewModel.Service.AddNewEntry(Lev, Encoding.Latin1.GetBytes("H\r\n#\tA\tB\r\n\t1\r\n\t2\t3\r\n"), compress: false);
-        viewModel.ReloadEntries();
+            (LotWithMoreData, LotData.Concat(new byte[5]).ToArray(), false),
+            (Lev, Encoding.Latin1.GetBytes("H\r\n#\tA\tB\r\n\t1\r\n\t2\t3\r\n"), false));
         var save = new Button(viewModel.SaveStructuredFormatCommand);
 
         viewModel.SelectEntryByTgi(Lot);
@@ -109,6 +105,37 @@ public sealed class MainWindowViewModelTests
             Assert.All(viewModel.StructuredFormatRows, row => Assert.True(row.IsReadOnly));
         }
     }
+
+    [Fact]
+    public void A_lev_from_disk_is_edited_as_a_table_and_never_as_a_text()
+    {
+        const string table = "H\r\n#\tA\tB\r\n\t1\t2\r\n";
+        var text = TgiFactory.Exact(EntryTypeIds.LtextWavXaLev, 9, 8);
+        using var folder = new TempFolder();
+        var viewModel = Open(folder, (Lev, Encoding.Latin1.GetBytes(table), false), (text, LtextWithHello, true));
+        var saveText = new Button(viewModel.SaveLtextFileCommand);
+
+        viewModel.SelectEntryByTgi(text);
+        Assert.True(saveText.IsEnabled && viewModel.ShowLtextEditor);
+        Assert.Equal("Hello", viewModel.LtextEditText);
+
+        viewModel.SelectEntryByTgi(Lev);
+        Assert.False(saveText.IsEnabled || viewModel.IsLtextEntrySelected || viewModel.ShowLtextEditor);
+        Assert.True(viewModel.SaveStructuredFormatCommand.CanExecute(null));
+        viewModel.SaveLtextForLanguageCommand.Execute(null);
+        Assert.Equal(table, Encoding.Latin1.GetString(RawEntryBytes.GetDecompressed(TestPackages.Entry(viewModel.Service.CurrentFile!, Lev))!));
+
+        viewModel.SelectEntryByTgi(Lev);
+        viewModel.StructuredFormatRows.Last().Value = "5";
+        viewModel.SaveStructuredFormatCommand.Execute(null);
+        viewModel.SaveInPlace();
+        var saved = TestPackages.Entry(DbpfFileReader.Open(folder.File("a.dat")), Lev);
+        Assert.Equal(table.Replace("2", "5"), Encoding.Latin1.GetString(RawEntryBytes.GetDecompressed(saved)!));
+    }
+
+    /// <summary>Character count, the 0x1000 marker, UTF-16 text; padded, so it can be compressed.</summary>
+    private static readonly byte[] LtextWithHello =
+        new byte[] { 5, 0, 0, 0x10 }.Concat(Encoding.Unicode.GetBytes("Hello")).Concat(new byte[100]).ToArray();
 
     [Fact]
     public void Options_that_can_not_be_saved_are_reported()
