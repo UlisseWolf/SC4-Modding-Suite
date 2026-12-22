@@ -103,4 +103,22 @@ public sealed class ExactTgiTests
 
     private static DbpfService TwoEntries() =>
         TestPackages.NewPackage((Image, TestPackages.Data(1), false), (Ui, TestPackages.Data(2), false));
+
+    [Fact]
+    public void A_dialog_can_change_the_same_entries_twice()
+    {
+        var first = TgiFactory.Exact(EntryTypeIds.S3D, 1, 1);
+        var second = TgiFactory.Exact(EntryTypeIds.S3D, 1, 2);
+        var service = TestPackages.NewPackage((first, TestPackages.Data(1), false), (second, TestPackages.Data(2), false));
+        var edit = new RepeatableEntryEdit(service, service.Entries);
+
+        edit.ReplaceBytes(0, TestPackages.Data(3));
+        edit.ReplaceBytes(0, TestPackages.Data(4));
+        TestPackages.AssertHolds(service.CurrentFile!, (first, TestPackages.Data(4)), (second, TestPackages.Data(2)));
+        Assert.Equal(TestPackages.Data(1), edit.Originals[0].ByteData);
+
+        edit.ChangeGroup(0, 0);
+        edit.ChangeGroup(0, 9);
+        TestPackages.AssertHolds(service.CurrentFile!, (TgiFactory.Exact(EntryTypeIds.S3D, 9, 1), TestPackages.Data(4)), (second, TestPackages.Data(2)));
+    }
 }

@@ -30,10 +30,8 @@ public sealed class AnalysisFilterService
 
     public AnalysisFilterService()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var folder = Path.Combine(appData, "SC4ModdingSuite");
-        Directory.CreateDirectory(folder);
-        _path = Path.Combine(folder, "analysis-filters.json");
+        Directory.CreateDirectory(AppDataFolder.Root);
+        _path = Path.Combine(AppDataFolder.Root, "analysis-filters.json");
     }
 
     public List<SavedAnalysisFilter> Load()

@@ -338,6 +338,13 @@ packs use Instance `00000000`. csDBPF treats it specially in three places, all w
 3. **`TGI.Matches` reads a zero as "any value".** Replacing or removing a UI entry could hit
    another entry that only shared its Group and Instance. `IsExactly` compares all three.
 
+### Files csDBPF can't read whole
+
+csDBPF hides every error while it opens a file. A file that isn't a DBPF package looks like an
+empty one, and an exemplar of zero bytes makes it drop that entry and all those after it, which
+the next save would then delete. `DbpfFileReader` compares the entries with the file's own
+index and refuses to open such a file, naming the first entry that can't be read.
+
 ### Not yet covered
 
 - **`write_fsh`** - encoding a PNG into FSH texture formats (DXT1/3, A8R8G8B8, ...). This

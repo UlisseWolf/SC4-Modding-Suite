@@ -94,7 +94,7 @@ header comment explains the defect.
 | Do not call | Use instead |
 |---|---|
 | `DBPFFile.Save()` / `SaveAs()` | `DbpfWriter.WritePackage` |
-| `new DBPFFile(path)` (asks for write access, and gives a random Group or Instance to entries where it is zero) | `DbpfFileReader.Open` |
+| `new DBPFFile(path)` (asks for write access, gives a random Group or Instance to entries where it is zero, and hides reading errors) | `DbpfFileReader.Open` |
 | `DBPFFile.GetEntry()`, `RemoveEntry()`, `UpdateEntry()`, `AddOrUpdateEntry()` | `DbpfFileFixes` |
 | `DBPFEntryEXMP.Encode()` | `ExemplarEncodeWorkaround.Encode` |
 | `DBPFEntryEXMP.ParentCohort` (never read from the file) | `ExemplarBinaryParser` |

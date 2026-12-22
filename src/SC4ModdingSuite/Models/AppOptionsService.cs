@@ -15,10 +15,8 @@ public sealed class AppOptionsService
 
     public AppOptionsService()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var folder = Path.Combine(appData, "SC4ModdingSuite");
-        Directory.CreateDirectory(folder);
-        _path = Path.Combine(folder, "options.json");
+        Directory.CreateDirectory(AppDataFolder.Root);
+        _path = Path.Combine(AppDataFolder.Root, "options.json");
     }
 
     public AppOptions Load()

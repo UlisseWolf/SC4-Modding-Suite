@@ -21,7 +21,8 @@ namespace SC4ModdingSuite.ViewModels;
 /// </summary>
 public sealed class XmlGenDialogViewModel : ViewModelBase
 {
-    private const uint ExemplarTypePropertyId = T21Constants.ExemplarTypeProp;
+    /// <summary>"Exemplar Type": what an exemplar describes (building, prop, lot...).</summary>
+    private const uint ExemplarTypePropertyId = 0x00000010;
 
     private readonly MainWindowViewModel _document;
 

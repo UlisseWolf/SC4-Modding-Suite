@@ -307,7 +307,7 @@ public sealed partial class MainWindowViewModel
         try
         {
             // Type ID is always taken literally from the text box: it is never randomized,
-            // only Group/Instance support the "Casuale" checkbox.
+            // only Group/Instance support the "Random" checkbox.
             uint type = EntryClipboard.ParseHex(NewTypeText);
             uint group = randomizeGroup ? 0u : EntryClipboard.ParseHex(NewGroupText);
             uint instance = randomizeInstance ? 0u : EntryClipboard.ParseHex(NewInstanceText);

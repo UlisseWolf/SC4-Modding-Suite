@@ -39,8 +39,7 @@ public sealed class ThemeService
 
     public ThemeService()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        _folder = Path.Combine(appData, "SC4ModdingSuite", "Themes");
+        _folder = Path.Combine(AppDataFolder.Root, "Themes");
         EmbeddedResourceSeeder.SeedFolder(_folder, "Themes");
     }
 

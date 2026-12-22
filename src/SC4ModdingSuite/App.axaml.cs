@@ -28,7 +28,7 @@ public partial class App : Application
             var themeService = new ThemeService();
             themeService.Apply(appOptions.Theme);
 
-            var localizationService = LoadLanguage(appOptions, appOptionsService);
+            var localizationService = LoadLanguage(appOptions, appOptionsService, out var languageProblem);
 
             // Automatically indexes every UI element and image entry across the SC4
             // installation folder and the Plugins folder - see UiElementIndexService for the
@@ -70,6 +70,11 @@ public partial class App : Application
                     DataContext = CreateShell(
                         registry, propertySourceService, appOptionsService, appOptions, themeService, localizationService, uiElementIndex),
                 };
+
+                if (languageProblem is not null && mainWindow.DataContext is MainWindowShellViewModel { SelectedDocument: { } document })
+                {
+                    document.ReportProblem($"The language could not be saved: {languageProblem}");
+                }
 
                 desktop.MainWindow = mainWindow;
                 mainWindow.Show();
@@ -116,14 +121,15 @@ public partial class App : Application
         return shellViewModel;
     }
 
-    private static LocalizationService LoadLanguage(AppOptions appOptions, AppOptionsService appOptionsService)
+    private static LocalizationService LoadLanguage(AppOptions appOptions, AppOptionsService appOptionsService, out string? problem)
     {
+        problem = null;
         var localizationService = new LocalizationService();
         if (localizationService.MigratedLegacyPortuguese && appOptions.Language == "pt")
         {
             // The old "pt" texts were Brazilian Portuguese, now pt-BR (see LocalizationService).
             appOptions.Language = "pt-BR";
-            appOptionsService.Save(appOptions);
+            problem = appOptionsService.Save(appOptions);
         }
 
         localizationService.SetLanguage(appOptions.Language);

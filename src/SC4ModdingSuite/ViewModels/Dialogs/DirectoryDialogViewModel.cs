@@ -129,7 +129,6 @@ public sealed class DirectoryDialogViewModel : ViewModelBase
 
     private static (uint, uint, uint) Key(TGI tgi) => (tgi.TypeID, tgi.GroupID, tgi.InstanceID);
 
-
     private static List<(TGI Tgi, uint Size)> ParseDirectory(DBPFEntry dirEntry)
     {
         var bytes = RawEntryBytes.GetDecompressed(dirEntry) ?? Array.Empty<byte>();

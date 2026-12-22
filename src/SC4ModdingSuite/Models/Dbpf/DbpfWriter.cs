@@ -104,8 +104,9 @@ public static class DbpfWriter
 
     private static byte[] PayloadOf(DBPFEntry entry)
     {
-        // Make sure the entry actually has its raw bytes ready to write.
-        if (entry.ByteData is null || entry.ByteData.Length == 0)
+        // An entry built in memory has no bytes until it is encoded. One that is empty in the
+        // file it came from has zero bytes, not null, and stays empty.
+        if (entry.ByteData is null)
         {
             entry.Decode();
             entry.Encode(entry.IsCompressed);

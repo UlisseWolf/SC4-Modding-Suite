@@ -42,10 +42,8 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
 
     public UiElementIndexService()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var folder = Path.Combine(appData, "SC4ModdingSuite");
-        Directory.CreateDirectory(folder);
-        _cachePath = Path.Combine(folder, "ui_element_index.json");
+        Directory.CreateDirectory(AppDataFolder.Root);
+        _cachePath = Path.Combine(AppDataFolder.Root, "ui_element_index.json");
         LoadCache();
         RebuildImageLocationIndex();
     }
@@ -346,6 +344,7 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
             var entries = DbpfFileReader.Open(path).ListOfEntries;
             return new CachedFileEntry
             {
+                ReaderVersion = CurrentReaderVersion,
                 FileSizeBytes = info.Length,
                 LastWriteTimeUtcTicks = info.LastWriteTimeUtc.Ticks,
                 Entries = entries
@@ -384,7 +383,8 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
                 var loaded = JsonSerializer.Deserialize<Dictionary<string, CachedFileEntry>>(json);
                 if (loaded is not null)
                 {
-                    _cache = new Dictionary<string, CachedFileEntry>(loaded, StringComparer.OrdinalIgnoreCase);
+                    _cache = new Dictionary<string, CachedFileEntry>(
+                        loaded.Where(file => file.Value.ReaderVersion == CurrentReaderVersion), StringComparer.OrdinalIgnoreCase);
                 }
             }
         }
@@ -429,8 +429,16 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
         _imageLocationIndex = index;
     }
 
+    /// <summary>
+    /// Raise this when files start to be read differently, so what older versions cached is
+    /// read again. 1: a zero Group or Instance stays zero; older caches hold random numbers.
+    /// </summary>
+    private const int CurrentReaderVersion = 1;
+
     private sealed class CachedFileEntry
     {
+        /// <summary>Zero in caches written before this number existed.</summary>
+        public int ReaderVersion { get; set; }
         public long FileSizeBytes { get; set; }
         public long LastWriteTimeUtcTicks { get; set; }
         public List<CachedTgi> Entries { get; set; } = new();

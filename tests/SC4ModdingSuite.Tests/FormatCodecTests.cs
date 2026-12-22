@@ -31,16 +31,40 @@ public sealed class FormatCodecTests
     [Fact]
     public void Lev_round_trip_with_two_sections()
     {
-        var data = Encoding.Latin1.GetBytes("Header\r\n#\tName\tValue\r\n\ta\t1\r\n\tb\t2\r\n\r\n#\tOther\r\n\tc\r\n");
+        var data = Encoding.Latin1.GetBytes("Header\r\n#\tName\tValue\r\n\ta\t1\r\n\tb\t2\r\n#\tOther\r\n\tc\r\n");
         Assert.True(LevCodec.TryDecode(data, out var decoded));
-        Assert.Equal(2, decoded.Sections.Count);
         Assert.Equal("Header", decoded.Header);
-        Assert.Equal(new[] { "a", "b" }, decoded.Sections[0].Columns[0].Values.Take(2));
+        Assert.Equal(2, decoded.Sections.Count);
+        Assert.Equal(new[] { "a", "b" }, decoded.Sections[0].Columns[0].Values);
+        Assert.Equal(data, LevCodec.Encode(decoded));
+        Assert.True(LosslessSave.IsPossible(data, decoded));
+    }
 
-        // Encoding is stable: reading back what was written gives the same text again.
-        var encoded = LevCodec.Encode(decoded);
-        Assert.True(LevCodec.TryDecode(encoded, out var again));
-        Assert.Equal(encoded, LevCodec.Encode(again));
+    [Theory]
+    [InlineData("H\r\n#\tA\tB\r\n\t1\r\n\t2\t3\r\n")] // a short row: 3 would move up a row
+    [InlineData("H\r\n#\tA\r\n\t1\r\n\t2")] // no final line break: 2 would be lost
+    [InlineData("H\r\n#\tA\r\n\t1\r\n\r\n#\tB\r\n\t2\r\n")] // a blank line would become a row
+    public void A_lev_that_would_change_can_not_be_saved(string text)
+    {
+        var data = Encoding.Latin1.GetBytes(text);
+        Assert.True(LevCodec.TryDecode(data, out var decoded));
+        Assert.False(LosslessSave.IsPossible(data, decoded));
+    }
+
+    [Fact]
+    public void Trailing_data_makes_mco_and_lot_data_read_only()
+    {
+        var menu = Enumerable.Range(1, 12).SelectMany(n => LittleEndian.GetBytes((uint)n)).ToArray();
+        var lot = LdCodec.Encode(new LdCodec.LdData(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "My lot", new[] { "a.dat" }));
+        foreach (var (extra, expected) in new[] { (Array.Empty<byte>(), true), (new byte[] { 1, 2, 3 }, false) })
+        {
+            var longMenu = menu.Concat(extra).ToArray();
+            var longLot = lot.Concat(extra).ToArray();
+            Assert.True(McoCodec.TryDecode(longMenu, out var decodedMenu));
+            Assert.True(LdCodec.TryDecode(longLot, out var decodedLot));
+            Assert.Equal(expected, LosslessSave.IsPossible(longMenu, decodedMenu));
+            Assert.Equal(expected, LosslessSave.IsPossible(longLot, decodedLot));
+        }
     }
 
     [Theory]

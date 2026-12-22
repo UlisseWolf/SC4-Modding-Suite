@@ -7,7 +7,7 @@ namespace SC4ModdingSuite.Models;
 
 /// <summary>
 /// Opens DBPF files for reading. Use this instead of csDBPF's <c>DBPFFile(string)</c>, which
-/// has two defects:
+/// has three defects:
 ///
 /// <list type="bullet">
 /// <item><description>It asks for read <b>and write</b> access. That fails - and the app showed
@@ -18,6 +18,11 @@ namespace SC4ModdingSuite.Models;
 /// number is zero (see <see cref="TgiFactory"/>), and the next save would write the random
 /// number to disk. The real numbers are read here from the file's own index, and put
 /// back.</description></item>
+/// <item><description>It hides every error. A file that isn't a DBPF package looks like an
+/// empty one, and if one entry can't be read (an exemplar of zero bytes, for example) that
+/// entry and all those after it are left out: saving would then delete them. Here the
+/// entries are compared with the index, and a file that can't be read whole isn't
+/// opened.</description></item>
 /// </list>
 ///
 /// <para>
@@ -29,6 +34,8 @@ namespace SC4ModdingSuite.Models;
 /// </summary>
 public static class DbpfFileReader
 {
+    private static ReadOnlySpan<byte> Signature => "DBPF"u8;
+
     private readonly record struct IndexRecord(uint Type, uint Group, uint Instance, uint Offset);
 
     public static DBPFFile Open(string path)
@@ -38,29 +45,37 @@ public static class DbpfFileReader
         stream.Position = 0;
 
         var file = new DBPFFile(stream); // closes the stream; disposing it again is harmless
+        ThrowIfIncomplete(file, index);
         RestoreZeroIds(file, index);
         return file;
     }
 
     /// <summary>
     /// The index table of a DBPF 1.0 file with index 7.0 (the layout <see cref="DbpfWriter"/>
-    /// writes). Empty if the header doesn't describe one: csDBPF then reports the problem.
+    /// writes). Its length comes from the number of entries, as in csDBPF: the length that the
+    /// header also gives is not checked by anyone, so it can't be relied on.
     /// </summary>
     private static List<IndexRecord> ReadIndex(Stream stream)
     {
-        var records = new List<IndexRecord>();
         var header = new byte[DbpfWriter.HeaderSize];
-        if (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length)
+        if (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length
+            || !header.AsSpan(0, Signature.Length).SequenceEqual(Signature))
+        {
+            throw new InvalidDataException("This is not a DBPF package.");
+        }
+
+        var records = new List<IndexRecord>();
+        var count = LittleEndian.ToUInt32(header, DbpfWriter.IndexCountOffset);
+        var position = LittleEndian.ToUInt32(header, DbpfWriter.IndexPositionOffset);
+        if (count == 0)
         {
             return records;
         }
 
-        var count = LittleEndian.ToUInt32(header, DbpfWriter.IndexCountOffset);
-        var position = LittleEndian.ToUInt32(header, DbpfWriter.IndexPositionOffset);
-        var size = LittleEndian.ToUInt32(header, DbpfWriter.IndexSizeOffset);
-        if (count == 0 || size != (ulong)count * DbpfWriter.IndexEntrySize || position + (ulong)size > (ulong)stream.Length)
+        var size = (long)count * DbpfWriter.IndexEntrySize;
+        if (position + size > stream.Length)
         {
-            return records;
+            throw new InvalidDataException("The package is damaged: its index is outside the file.");
         }
 
         var table = new byte[size];
@@ -78,6 +93,21 @@ public static class DbpfFileReader
         return records;
     }
 
+    private static void ThrowIfIncomplete(DBPFFile file, List<IndexRecord> index)
+    {
+        var read = file.ListOfEntries.Count;
+        if (read == index.Count)
+        {
+            return;
+        }
+
+        var problem = read < index.Count
+            ? $" The first one that can't be read is {index[read].Type:X8}-{index[read].Group:X8}-{index[read].Instance:X8}."
+            : string.Empty;
+        throw new InvalidDataException(
+            $"Only {read} of the {index.Count} entries can be read, so the package was not opened: saving it would lose the others.{problem}");
+    }
+
     /// <summary>
     /// csDBPF keeps the entries in index order, so record and entry are paired by position.
     /// Type, offset and every number that isn't zero must agree too: if they don't, the
@@ -85,16 +115,6 @@ public static class DbpfFileReader
     /// </summary>
     private static void RestoreZeroIds(DBPFFile file, List<IndexRecord> index)
     {
-        if (!index.Exists(r => r.Group == 0 || r.Instance == 0))
-        {
-            return;
-        }
-
-        if (index.Count != file.ListOfEntries.Count)
-        {
-            throw new InvalidDataException("The package's index doesn't match its entries.");
-        }
-
         for (var i = 0; i < index.Count; i++)
         {
             var record = index[i];

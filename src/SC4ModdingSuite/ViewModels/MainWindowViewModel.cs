@@ -292,6 +292,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         private set => SetField(ref _statusMessage, value);
     }
 
+    /// <summary>Adds a problem to the status message, without hiding what it already says.</summary>
+    public void ReportProblem(string problem) => StatusMessage = $"{StatusMessage} {problem}".Trim();
+
     /// <summary>
     /// Lets shell-level batch tools (Clone/TGI Editor/Group Patch/Insert Batch/Insert
     /// Template/Reindex - opened from DbpfWorkspaceView's code-behind, same pattern as

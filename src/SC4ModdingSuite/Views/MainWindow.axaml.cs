@@ -109,8 +109,12 @@ public partial class MainWindow : Window
             var path = file.TryGetLocalPath();
             if (path is not null)
             {
-                ViewModel.RememberOpenFolder(path);
-                ViewModel.OpenDocument(path);
+                var problem = ViewModel.RememberOpenFolder(path);
+                var document = ViewModel.OpenDocument(path);
+                if (problem is not null)
+                {
+                    document.ReportProblem($"The folder could not be remembered for next time: {problem}");
+                }
             }
         }
     }

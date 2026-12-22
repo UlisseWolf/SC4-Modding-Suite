@@ -52,16 +52,17 @@ public sealed class MainWindowShellViewModel : ViewModelBase
         }.FirstOrDefault(folder => !string.IsNullOrWhiteSpace(folder) && System.IO.Directory.Exists(folder));
 
     /// <summary>Remembers (and persists right away) the folder a file was just opened from via the Open dialog.</summary>
-    public void RememberOpenFolder(string openedFilePath)
+    /// <returns>Why it couldn't be saved, or null.</returns>
+    public string? RememberOpenFolder(string openedFilePath)
     {
         var folder = System.IO.Path.GetDirectoryName(openedFilePath);
         if (string.IsNullOrEmpty(folder) || folder == _appOptions.LastOpenFolder)
         {
-            return;
+            return null;
         }
 
         _appOptions.LastOpenFolder = folder;
-        _appOptionsService.Save(_appOptions);
+        return _appOptionsService.Save(_appOptions);
     }
 
     /// <summary>Every currently open document (one per MDI tab).</summary>

@@ -135,11 +135,31 @@ public sealed partial class MainWindowViewModel
 
     public RelayCommand SaveStructuredFormatCommand { get; private set; } = null!;
 
+    private const string EditableSuffix = " (editable)";
+    private const string LockedSuffix = " (read-only: this entry has data this editor can't keep)";
+
+    /// <summary>Makes a grid that was just loaded read-only, unless SAVE keeps everything (see <see cref="LosslessSave"/>).</summary>
+    private void LockGridUnless(bool saveKeepsEverything)
+    {
+        if (saveKeepsEverything)
+        {
+            return;
+        }
+
+        IsStructuredFormatEditable = false;
+        StructuredFormatLabel = StructuredFormatLabel.Replace(EditableSuffix, LockedSuffix);
+        for (var i = 0; i < StructuredFormatRows.Count; i++)
+        {
+            var row = StructuredFormatRows[i];
+            StructuredFormatRows[i] = new TkdFieldRowViewModel(row.Label, row.Value, isReadOnly: true);
+        }
+    }
+
     private void LoadMco(McoCodec.McoData data)
     {
         _structuredFormatKind = StructuredFormatKind.Mco;
         _mcoData = data;
-        StructuredFormatLabel = "MCO - Building Menu/Camera Preview (editable)";
+        StructuredFormatLabel = "MCO - Building Menu/Camera Preview" + EditableSuffix;
         IsStructuredFormatEditable = true;
         StructuredFormatRows.Clear();
         StructuredFormatRows.Add(new TkdFieldRowViewModel("MCO type", data.McoType.ToString()));
@@ -160,7 +180,7 @@ public sealed partial class MainWindowViewModel
     {
         _structuredFormatKind = StructuredFormatKind.Ld;
         _ldData = data;
-        StructuredFormatLabel = "LDAT - Lot Data (editable)";
+        StructuredFormatLabel = "LDAT - Lot Data" + EditableSuffix;
         IsStructuredFormatEditable = true;
         StructuredFormatRows.Clear();
         StructuredFormatRows.Add(new TkdFieldRowViewModel("Version", data.Version.ToString()));
@@ -203,7 +223,7 @@ public sealed partial class MainWindowViewModel
     private void LoadLev(LevCodec.LevData data)
     {
         _structuredFormatKind = StructuredFormatKind.Lev;
-        StructuredFormatLabel = "LEV - Level Table (editable)";
+        StructuredFormatLabel = "LEV - Level Table" + EditableSuffix;
         IsStructuredFormatEditable = true;
         StructuredFormatRows.Clear();
         StructuredFormatRows.Add(new TkdFieldRowViewModel("Header", data.Header));

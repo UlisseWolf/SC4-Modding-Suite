@@ -270,6 +270,7 @@ public sealed partial class MainWindowViewModel
         {
             IsStructuredFormatVisible = true;
             LoadLev(levData);
+            LockGridUnless(LosslessSave.IsPossible(bytes, levData));
             SetSimplePreview("LEV - Level Table (raw bytes)", Encoding.Latin1.GetString(bytes));
             return;
         }
@@ -304,15 +305,15 @@ public sealed partial class MainWindowViewModel
             case EntryTypeIds.MenuPreview when McoCodec.TryDecode(bytes, out var menuPreview):
                 IsStructuredFormatVisible = true;
                 LoadMco(menuPreview);
+                LockGridUnless(LosslessSave.IsPossible(bytes, menuPreview));
                 SetSimplePreview(hexLabel, HexDump.Format(bytes));
-                ProtectUnreadBytes(bytes, McoCodec.Encode(menuPreview));
                 return true;
 
             case EntryTypeIds.LotData when LdCodec.TryDecode(bytes, out var lotData):
                 IsStructuredFormatVisible = true;
                 LoadLd(lotData);
+                LockGridUnless(LosslessSave.IsPossible(bytes, lotData));
                 SetSimplePreview(hexLabel, HexDump.Format(bytes));
-                ProtectUnreadBytes(bytes, LdCodec.Encode(lotData));
                 return true;
 
             case EntryTypeIds.Hitlist when HlsCodec.TryDecode(bytes, out var hitlist):
@@ -335,19 +336,6 @@ public sealed partial class MainWindowViewModel
 
             default:
                 return false;
-        }
-    }
-
-    /// <summary>
-    /// Makes the grid read-only if saving it without any change would already alter the entry:
-    /// it then contains something the codec doesn't understand, which SAVE would throw away.
-    /// </summary>
-    private void ProtectUnreadBytes(byte[] original, byte[] encoded)
-    {
-        if (!original.AsSpan().SequenceEqual(encoded))
-        {
-            IsStructuredFormatEditable = false;
-            SimplePreviewLabel += " - read-only: this entry has data this editor can't keep";
         }
     }
 }
