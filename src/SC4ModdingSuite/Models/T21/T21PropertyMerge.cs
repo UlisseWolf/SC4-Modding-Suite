@@ -57,6 +57,10 @@ public static class T21PropertyMerge
         return isChanged ? result.Values.ToList() : null;
     }
 
+    /// <summary>Whether two lists hold the same properties with the same values, in any order.</summary>
+    public static bool AreSame(IReadOnlyList<DBPFProperty> a, IReadOnlyList<DBPFProperty> b) =>
+        a.Count == b.Count && a.OrderBy(p => p.ID).Zip(b.OrderBy(p => p.ID)).All(pair => pair.First.ID == pair.Second.ID && IsSame(pair.First, pair.Second));
+
     private static bool IsSame(DBPFProperty a, DBPFProperty b) =>
         a.DataType == b.DataType && a.GetTypedData().Cast<object>().SequenceEqual(b.GetTypedData().Cast<object>());
 }

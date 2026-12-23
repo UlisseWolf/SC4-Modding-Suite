@@ -111,6 +111,7 @@ public sealed partial class MainWindowViewModel
         Properties.Clear();
         SelectedProperty = null;
         LoadPropertiesForSelectedEntry();
+        ReloadT21FormIfUnchanged();
         SelectedEntry?.Refresh();
 
         if (SelectedEntry is not null)

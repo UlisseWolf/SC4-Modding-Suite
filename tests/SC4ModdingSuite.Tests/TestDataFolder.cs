@@ -9,6 +9,9 @@ namespace SC4ModdingSuite.Tests;
 /// </summary>
 internal static class TestDataFolder
 {
+    /// <summary>Test classes that write in the folder share this collection, so they don't run at the same time.</summary>
+    public const string Shared = "Application data folder";
+
 #pragma warning disable CA2255 // Meant for libraries; here it must run before every test, whichever comes first.
     [ModuleInitializer]
     internal static void Use() => AppDataFolder.Root = Directory.CreateTempSubdirectory("sc4suite-data").FullName;

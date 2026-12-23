@@ -145,11 +145,44 @@ public sealed class T21ObjectRowViewModel : ViewModelBase
         }
 
         var fields = shown.Take(FirstIid)
-            .Select((value, i) => value == source.Shown[i] ? source.Raw[i] : value);
+            .Select((value, i) => value == source.Shown[i] ? source.Raw[i] : value).ToArray();
+
+        // LOD and Flag share a value: changing one must not touch the other.
+        fields[LodAndFlag] = Pick(~FlagBits) | Pick(FlagBits);
         var iids = shown.Skip(FirstIid).ToArray();
         var areIidsUnchanged = iids.SequenceEqual(source.Shown.Skip(FirstIid));
         return fields.Concat(areIidsUnchanged ? source.Raw.Skip(FirstIid) : iids).ToArray();
+
+        long Pick(long bits) =>
+            ((shown[LodAndFlag] & bits) == (source.Shown[LodAndFlag] & bits) ? source.Raw : shown)[LodAndFlag] & bits;
     }
+
+    /// <summary>Every field as it is shown, to see whether anything was changed.</summary>
+    public string FieldsText() => FormattableString.Invariant(
+        $"{ObjectType}|{Lod}|{Flag}|{Rotation}|{X}|{Y}|{Z}|{XMin}|{ZMin}|{XMax}|{ZMax}|{ObjectKeyHex}|{IidsText}");
+
+    /// <summary>A new row with the same values, those the fields can't show included.</summary>
+    public T21ObjectRowViewModel Copy() => new()
+    {
+        ObjectType = ObjectType,
+        Lod = Lod,
+        Flag = Flag,
+        Rotation = Rotation,
+        X = X,
+        Y = Y,
+        Z = Z,
+        XMin = XMin,
+        ZMin = ZMin,
+        XMax = XMax,
+        ZMax = ZMax,
+        ObjectKeyHex = ObjectKeyHex,
+        IidsText = IidsText,
+        _source = _source,
+    };
+
+    /// <summary>Position of the value that holds the LOD and, in its lowest bits, the Flag.</summary>
+    private const int LodAndFlag = 1;
+    private const long FlagBits = 0x0F;
 
     /// <summary>Position of the first IID; the values before it are one field each.</summary>
     private const int FirstIid = 12;

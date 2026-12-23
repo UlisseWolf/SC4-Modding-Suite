@@ -150,6 +150,7 @@ internal static partial class DbpfTools
                     }
 
                     var property = BuildProperty(id, dataType, valuesNode);
+                    ExemplarEncodeWorkaround.ThrowIfEmpty(property);
                     exemplar.AddOrUpdateProperty(property);
                 }
             }

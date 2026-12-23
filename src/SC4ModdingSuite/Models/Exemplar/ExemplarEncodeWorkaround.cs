@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using csDBPF;
 
@@ -160,6 +161,31 @@ public static class ExemplarEncodeWorkaround
     }
 
     /// <summary>
+    /// For properties typed in by a person or sent by an MCP client. A file may hold a numeric
+    /// property without values, and it is kept, but creating one is a mistake.
+    /// </summary>
+    public static void ThrowIfEmpty(DBPFProperty property)
+    {
+        if (property is not DBPFPropertyString && property.GetTypedData().Length == 0)
+        {
+            throw new ArgumentException($"Property 0x{property.ID:X8} needs at least one value.");
+        }
+    }
+
+    /// <summary>
+    /// A numeric property with no values, which csDBPF's <c>ToBytes()</c> can't write (it reads
+    /// the first value). Same layout as any other array: ID, DataType, KeyType 0x80, an unused
+    /// byte, then a count of zero.
+    /// </summary>
+    private static byte[] EncodeEmptyArray(DBPFProperty property) =>
+        LittleEndian.GetBytes(property.ID)
+            .Concat(LittleEndian.GetBytes((ushort)property.DataType))
+            .Concat(LittleEndian.GetBytes((ushort)0x80))
+            .Append((byte)0)
+            .Concat(LittleEndian.GetBytes(0u))
+            .ToArray();
+
+    /// <summary>
     /// <c>property.ToBytes()</c>, except for STRING properties (see this class's own doc
     /// comment for why): builds the layout directly instead - ID, DataType, KeyType
     /// (always 0x80 for String), an unused flag byte, then the string's byte length and
@@ -169,7 +195,7 @@ public static class ExemplarEncodeWorkaround
     {
         if (property is not DBPFPropertyString stringProperty)
         {
-            return property.ToBytes();
+            return property.GetTypedData().Length == 0 ? EncodeEmptyArray(property) : property.ToBytes();
         }
 
         var text = new string((char[])stringProperty.GetTypedData());

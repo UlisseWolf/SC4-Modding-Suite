@@ -10,6 +10,7 @@ namespace SC4ModdingSuite.Tests;
 /// Drives the real main view model, and the dialogs that work on it, without opening a window.
 /// Its services use the temporary folder of <see cref="TestDataFolder"/>.
 /// </summary>
+[Collection(TestDataFolder.Shared)]
 public sealed class MainWindowViewModelTests
 {
     private static readonly TGI T21 = TgiFactory.Exact(EntryTypeIds.Exemplar, T21Constants.T21GroupId, 5);
