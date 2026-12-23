@@ -48,6 +48,10 @@ public sealed class SharedTypeTests
     // The two LEV layouts of Sound.dat: one of its 71 tables uses spaces instead of tabs.
     [InlineData("version 7\r\n#\tvol\tpri\r\n\t830\t0\r\n", null, ".lev")]
     [InlineData("version 7\r\n#       vol     pri\r\n        937     0\r\n", null, ".lev")]
+    [InlineData("#\tvol\r\n\t830\r\n", null, ".lev")]
+    [InlineData("version 2:\r\n#city#", "version 2:\r\n#city#", ".txt")]
+    // A table, but not one the LEV editor can read: not a text either.
+    [InlineData("H\r\n#\tCaf\u00C3\u00A9\r\n\t1\r\n", null, ".bin")]
     // Not understood, so never shown as a text: Maxis' 32-bit length, and bytes that aren't UTF-8.
     [InlineData("\u0005\0\0\0Don't", null, ".bin")]
     [InlineData("Caf\u00E9", null, ".bin")]
@@ -66,6 +70,38 @@ public sealed class SharedTypeTests
         var exported = folder.File("exported");
         EntryExporter.ExportEntryTo(entry, exported);
         Assert.Equal(text is null ? data : Encoding.UTF8.GetBytes(text), File.ReadAllBytes(exported));
+    }
+
+    /// <summary>csDBPF's own Decode() throws for a text under 4 bytes.</summary>
+    [Theory]
+    [InlineData("5")]
+    [InlineData("TAX")]
+    [InlineData("#city#")]
+    public void A_text_without_a_header_is_described(string text)
+    {
+        var service = TestPackages.NewPackage((Tgi, Encoding.ASCII.GetBytes(text), false));
+        using var folder = new TempFolder();
+        var path = folder.File("a.dat");
+        service.SaveAs(path);
+
+        var description = EntryDescriber.Describe(TestPackages.Entry(DbpfFileReader.Open(path), Tgi), null);
+        Assert.Contains("--- LTEXT ---", description);
+        Assert.Contains(text, description);
+    }
+
+    [Fact]
+    public void A_text_in_the_wav_group_that_was_not_edited_keeps_its_bytes()
+    {
+        var tgi = TgiFactory.Exact(EntryTypeIds.LtextWavXaLev, 0xAA4D1933, 8);
+        var data = Encoding.ASCII.GetBytes("Hello");
+        using var folder = new TempFolder();
+        var path = folder.File("a.dat");
+        TestPackages.NewPackage((tgi, data, false)).SaveAs(path);
+
+        var service = TestPackages.Open(path);
+        service.UpsertLtextEntry(tgi, "Hello");
+        service.Save();
+        TestPackages.AssertHolds(DbpfFileReader.Open(path), (tgi, data));
     }
 
     [Fact]

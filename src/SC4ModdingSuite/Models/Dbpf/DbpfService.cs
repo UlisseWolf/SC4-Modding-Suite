@@ -174,8 +174,8 @@ public sealed class DbpfService
     /// header (see <see cref="EntryTypeClassifier.TryDecodeAsHeaderlessText"/>) would get one.
     /// </para>
     /// </summary>
-    /// <returns>The created, updated or unchanged <see cref="DBPFEntryLTEXT"/>.</returns>
-    public DBPFEntryLTEXT UpsertLtextEntry(TGI tgi, string text)
+    /// <returns>The created, updated or unchanged entry.</returns>
+    public DBPFEntry UpsertLtextEntry(TGI tgi, string text)
     {
         if (CurrentFile is null)
         {
@@ -184,9 +184,9 @@ public sealed class DbpfService
 
         var existing = DbpfFileFixes.FindEntry(CurrentFile, tgi);
 
-        if (existing is DBPFEntryLTEXT unchanged && EntryTypeClassifier.ReadLtext(unchanged) == text)
+        if (existing is not null && EntryTypeClassifier.ReadLtext(existing) == text)
         {
-            return unchanged;
+            return existing;
         }
 
         DBPFEntryLTEXT ltext;

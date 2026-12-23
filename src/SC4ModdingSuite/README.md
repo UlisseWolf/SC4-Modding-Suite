@@ -350,7 +350,9 @@ text and saving it destroyed the table. `EntryTypeClassifier.IsLtext` looks at t
 Many plugins store a text as plain ASCII or UTF-8, without the character count and the `0x1000`
 marker: names of props, texts of queries, down to a single character. csDBPF gives them a null
 text, and its `Decode()` throws for those under 4 bytes. `EntryTypeClassifier.ReadLtext` reads
-them. A text that is edited is saved as a standard LTEXT; the others keep their bytes.
+them. A text that is edited is saved as a standard LTEXT; the others keep their bytes. The one
+exception is a Poedit import: a `.po` file doesn't keep `\r`, so an existing text with Windows
+line endings counts as edited.
 
 ### Files csDBPF can't read whole
 

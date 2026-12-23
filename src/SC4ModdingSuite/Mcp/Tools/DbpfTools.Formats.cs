@@ -286,7 +286,7 @@ internal static partial class DbpfTools
 
         if (!LevCodec.LooksLikeLev(bytes) || !LevCodec.TryDecode(bytes, out var data))
         {
-            throw new InvalidOperationException($"Entry {ToolHelpers.TgiText(tgi)} doesn't decode as LEV (no '#' section marker, or not table-shaped text).");
+            throw new InvalidOperationException($"Entry {ToolHelpers.TgiText(tgi)} doesn't decode as LEV (no line starting with the '#' section marker, or not table-shaped text).");
         }
 
         var sections = new JsonArray();
