@@ -198,8 +198,8 @@ The PR reports what was compared and the result (for example: "3 packages, 1,240
 
 ## 5. Tests
 
-The tests are in `tests/SC4ModdingSuite.Tests` (xUnit); CI runs them on Windows, macOS and
-Ubuntu.
+The tests are in `tests/SC4ModdingSuite.Tests` (xUnit); CI runs them on Windows and
+Ubuntu (macOS is temporarily off, see `ci.yml`).
 
 - **Every change to `Models/` or `Mcp/` adds its tests there in the same PR**, and they are
   green in CI. View models are tested too, when they can be created without the application's
@@ -285,7 +285,7 @@ Versions come from the release tag: there is no version number to change in the 
 - Branch from `staging` and open the pull request into `staging`, the default branch.
   **Never push to `master`**: every push there publishes the public `latest` pre-release,
   and a `vMAJOR.MINOR.PATCH` tag publishes a stable release. Both are the maintainer's.
-- **The `CI` check must be green** on Windows, macOS and Ubuntu before a human reviews.
+- **The `CI` check must be green** on Windows and Ubuntu (macOS is temporarily off) before a human reviews.
 - **One change per pull request.** Unrelated fixes go in separate PRs.
 - **The description has these sections**, all filled in ("None" is a valid answer):
   - *What this PR does*: one or two sentences, and why;
