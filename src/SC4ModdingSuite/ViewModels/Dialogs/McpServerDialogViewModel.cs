@@ -50,13 +50,16 @@ public sealed class McpServerDialogViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Persists <see cref="PortText"/> to Options immediately (if it's a valid port) - called before Start, so it survives even if the person closes this panel without an explicit Save button.</summary>
-    public void SavePort()
+    /// <returns>Why it couldn't be saved, or null.</returns>
+    public string? SavePort()
     {
         if (int.TryParse(PortText, out var port) && port is > 0 and <= 65535)
         {
             _options.McpServerPort = port;
-            _optionsService.Save(_options);
+            return _optionsService.Save(_options);
         }
+
+        return null;
     }
 
     public async Task StartAsync()
@@ -67,7 +70,7 @@ public sealed class McpServerDialogViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        SavePort();
+        var problem = SavePort() is { } reason ? $" The port could not be saved for next time: {reason}" : string.Empty;
         IsBusy = true;
         UpdateStatus("Starting...");
 
@@ -75,9 +78,9 @@ public sealed class McpServerDialogViewModel : ViewModelBase, IDisposable
         {
             var result = await _launcher.StartAsync(port);
             IsRunning = result.Success;
-            UpdateStatus(result.Success
+            UpdateStatus((result.Success
                 ? $"Running at {_launcher.Url} - {result.ToolCount} tools available."
-                : $"Failed to start: {result.Message}");
+                : $"Failed to start: {result.Message}") + problem);
         }
         finally
         {

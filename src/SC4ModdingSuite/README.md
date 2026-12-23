@@ -87,7 +87,8 @@ a hex+ASCII dump.
 
 **T21 (network lot) editor** - a dedicated form for T21 exemplars (IID, slope-based
 prop selection, pattern flags, rotation/flip per placed object), ported from Jondor's
-standalone T21 Editor tool, plus RHD→LHD mirroring.
+standalone T21 Editor tool, plus RHD→LHD mirroring. Unlike the original, SAVE applies only what
+was changed in the form (`T21PropertyMerge`), so properties and objects it can't show are kept.
 
 **Lua editor** - compile and run Lua 5.0 scripts against a real, natively-compiled Lua
 5.0 interpreter (not a reimplementation), with a Recorder for scripted macro playback.
@@ -167,7 +168,7 @@ ViewModels/                 MVVM view models (no external MVVM toolkit dependenc
   ├─ Rows/                    Row/item ViewModels for lists and grids
   ├─ S3D/                     S3D editor row/toggle ViewModels
   ├─ T21/                     T21 editor row ViewModels
-  └─ (root)                   MainWindowViewModel (+ its LTEXT/T21 partial-class files), MainWindowShellViewModel, MVVM infrastructure
+  └─ (root)                   MainWindowViewModel (one partial-class file per editor or panel), MainWindowShellViewModel, MVVM infrastructure
 Views/                      Avalonia windows/controls (XAML + code-behind)
   ├─ Dialogs/                 One window per dialog
   ├─ S3D/                     S3D editor sub-dialogs (Geometry/Material/UV/Animation/Prop/RegPoint/Hex)
@@ -234,11 +235,8 @@ running the whole time.
 TGI arguments accept either one `"tgi": "TTTTTTTT-GGGGGGGG-IIIIIIII"` string or separate
 `"type"`/`"group"`/`"instance"` hex fields, matching dbpf-mcp's own convention.
 
-**One important, non-obvious csDBPF behavior**: if you pass a Group ID of exactly
-`00000000`, csDBPF's own `TGI` constructor silently *randomizes* it instead of keeping it
-zero (confirmed directly - two identical calls produce two different Group IDs). This
-isn't a bug in this app; it's inherited from the same `TGI` type the whole GUI is built on.
-If you need a specific, predictable TGI, don't use an all-zero Group ID.
+A Group or Instance of `00000000` is taken literally. csDBPF itself doesn't do that: see
+[Zero in a TGI](#zero-in-a-tgi).
 
 #### Read
 
@@ -248,7 +246,7 @@ If you need a specific, predictable TGI, don't use an all-zero Group ID.
 | `summarize_package` | Entry counts by type, a few notable named Exemplars | `DbpfService` + `ExemplarBinaryParser` |
 | `explain_entry` | Human-readable description (same text this app's own Details panel shows) | `EntryDescriber` |
 | `read_exemplar` / `read_cohort` | Full property list: ID, name (needs `propertyRegistryPath`), type, values | `ExemplarBinaryParser` + `PropertyDefinitionsRegistry` |
-| `read_ltext` | Plain string value | `DBPFEntryLTEXT` / `EntryTypeClassifier` |
+| `read_ltext` | Plain string value | `EntryTypeClassifier` |
 | `read_trk` | Header + full field list (incl. XA/TLO/HLS cross-references) | `TkdCodec` (ported from Ilive Reader's real `_tkd::DecodeTKD`) |
 | `read_mco` | FSH texture + F1B animation-viewpoint references | `McoCodec` |
 | `read_ld` | Lot dimensions/wealth/type + required-plugin list | `LdCodec` |
@@ -258,7 +256,7 @@ If you need a specific, predictable TGI, don't use an all-zero Group ID.
 | `read_lev` | Header + every `#`-delimited table section | `LevCodec` |
 | `read_ui` | Legacy UI element tree (IID/id/caption/props, recursive) | `UiLegacyParser` |
 | `read_s3d` | Model metadata: vertex/material/mesh-group counts, material texture refs | `S3DParser` (no geometry export - matches dbpf-mcp's own scope) |
-| `export_fsh_png` | Decodes an FSH entry's first image, writes it as a `.png` | `DBPFEntryFSH.Image` + SixLabors |
+| `export_fsh_png` | Decodes an FSH entry's first image, writes it as a `.png`; fails if the file exists, unless `overwrite` is true | `DBPFEntryFSH.Image` + SixLabors |
 | `read_radio_pack` | SC4Radio-Station `.sc4radio` pack: every song/DJ/jingle/commercial with file name, ID3 tags and length, the logo format, and problems that would stop the DLL playing part of it | `RadioStationPack` |
 
 #### Write
@@ -267,6 +265,8 @@ All write tools accept `outputPath` (required), `overwrite` (replace an existing
 entirely), and `merge` (keep existing entries at `outputPath` not addressed by this call,
 replace/append by TGI). If `outputPath` already exists and neither is set, the call fails
 rather than silently overwriting. Duplicate TGIs within one call's `entries` are rejected.
+SC4's own `SimCity_1.dat`–`SimCity_5.dat` and `SimCityLocale.dat` are never replaced, not even
+with `overwrite` or `merge`: the call fails and the file stays as it was.
 
 | Tool | What it does | Backed by |
 |---|---|---|
@@ -314,12 +314,44 @@ brand-new Exemplar with properties:
    actual characters) rather than the real string value. `GetTypedData()` (no index) does
    return the correct `char[]`.
 
-`Models/ExemplarEncodeWorkaround.cs` reproduces `Encode()`'s real logic for the
+`Models/Exemplar/ExemplarEncodeWorkaround.cs` reproduces `Encode()`'s real logic for the
 Binary-encoding case this app uses, fixing all three - round-trip tested: build a property,
 encode, re-decode with `ExemplarBinaryParser`, confirm the value survives exactly, for both
 a normal Exemplar and a genuinely empty one. `DbpfService`/`T21LhdConverter` (the GUI's own
-property-editing/compress-toggle/T21-mirroring features) use the same fix, since all three
+property-editing/T21-mirroring features) use the same fix, since all three
 bugs are just as reachable there as from `write_exemplars`.
+
+Changing an exemplar's compression (`DbpfService.SetEntryCompression`) doesn't decode it at
+all: only its existing bytes are compressed or decompressed. After decoding a *text* exemplar,
+csDBPF tries to load `new_properties.xml` from a folder on its author's PC and throws, and
+bytes it can't read would be lost.
+
+### Zero in a TGI
+
+Zero is an ordinary value in a TGI: every legacy UI entry has Type `00000000`, and SC4Radio
+packs use Instance `00000000`. csDBPF treats it specially in three places, all worked around:
+
+1. **Its `TGI(uint, uint, uint)` constructor replaces a zero Group or Instance with a random
+   number.** `TgiFactory.Exact` keeps it.
+2. **Opening a file does the same to every entry with such a TGI**, so opening and saving a
+   package was enough to change it. `DbpfFileReader` reads the real numbers from the file's own
+   index and puts them back.
+3. **`TGI.Matches` reads a zero as "any value".** Replacing or removing a UI entry could hit
+   another entry that only shared its Group and Instance. `IsExactly` compares all three.
+
+### LEV and XA taken for LTEXT
+
+LTEXT, WAV, LEV and XA share Type `2026960B`. csDBPF gives everything outside the WAV group its
+LTEXT class, with a null text if the bytes are something else, so a LEV looked like an empty
+text and saving it destroyed the table. `EntryTypeClassifier.IsLtext` looks at the bytes.
+
+### Files csDBPF can't read whole
+
+csDBPF hides every error while it opens a file. A file that isn't a DBPF package looks like an
+empty one, and an exemplar of zero bytes makes it drop that entry and all those after it, which
+the next save would then delete. `DbpfFileReader` compares the entries with the file's own
+index and refuses to open such a file, naming the first entry that can't be read. It also
+refuses a file whose index puts an entry's data outside the file.
 
 ### Not yet covered
 
@@ -336,7 +368,7 @@ bugs are just as reachable there as from `write_exemplars`.
 ## Property reading
 
 The Properties panel reads Exemplar/Cohort properties using an independent binary parser
-(`Models/ExemplarBinaryParser.cs`), ported and cross-checked byte-for-byte against Ilive
+(`Models/Exemplar/ExemplarBinaryParser.cs`), ported and cross-checked byte-for-byte against Ilive
 Reader's own Exemplar decoder, instead of relying solely on the bundled csDBPF library's
 own property list. On a real Lot Configuration Exemplar (heavy on "array-mode" repeating
 properties, e.g. one `LotConfigPropertyLotObject` entry per object placed on the lot),

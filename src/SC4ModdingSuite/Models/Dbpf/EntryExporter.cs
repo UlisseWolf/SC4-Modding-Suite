@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using csDBPF;
 
@@ -32,9 +33,8 @@ public static class EntryExporter
     /// TGI Type ID 0x2026960B is shared between WAV, LTEXT, and XA audio (see
     /// <see cref="EntryTypeClassifier"/>), so - matching Ilive Reader's own
     /// <c>_entry::SetFlag</c> - the ".wav" guess additionally checks that the bytes
-    /// actually start with the RIFF magic, instead of trusting the Type ID alone; anything
-    /// else under that Type ID exports as ".ltext" (it is LTEXT in the overwhelming
-    /// majority of real packages - see <see cref="EntryTypeClassifier.TryDecodeAsLtext"/>).
+    /// actually start with the RIFF magic, instead of trusting the Type ID alone. LEV tables
+    /// are also recognised by their bytes; what is left (XA audio) exports as ".bin".
     /// Type ID 0x00000000 is the legitimate "UI" format, not a "blank/unknown" marker, so
     /// it is not special-cased here - <see cref="DBPFEntryUI"/> covers it below.
     /// </summary>
@@ -42,14 +42,14 @@ public static class EntryExporter
     {
         DBPFEntryPNG => ".png",
         DBPFEntryFSH => ".fsh",
-        DBPFEntryLTEXT => ".txt",
+        DBPFEntryLTEXT when EntryTypeClassifier.IsLtext(entry) => ".txt",
         DBPFEntryUI => ".ui.txt",
         DBPFEntryEXMP exmp => exmp.IsCohort ? ".cohort" : ".exmp",
-        _ when entry.TGI.TypeID == 0x5AD0E817 => ".s3d",
+        _ when entry.TGI.TypeID == EntryTypeIds.S3D => ".s3d",
         _ when RadioStationPack.IsAudioType(entry.TGI.TypeID) => ".mp3",
         _ when entry.TGI.TypeID is RadioStationPack.TypeSongList or RadioStationPack.TypeStationName => ".txt",
         _ when entry.TGI.TypeID == RadioStationPack.TypeLogo => LogoExtension(entry),
-        _ when EntryTypeClassifier.IsLtextWavXaType(entry.TGI) => IsRiffWav(entry) ? ".wav" : ".ltext",
+        _ when EntryTypeClassifier.IsLtextWavXaType(entry.TGI) => SharedTypeExtension(entry),
         _ => ".bin",
     };
 
@@ -65,15 +65,20 @@ public static class EntryExporter
         }
     }
 
-    private static bool IsRiffWav(DBPFEntry entry)
+    /// <summary>For the Type ID that WAV, LTEXT, LEV and XA share: told apart by the bytes.</summary>
+    private static string SharedTypeExtension(DBPFEntry entry)
     {
         try
         {
-            return EntryTypeClassifier.LooksLikeRiffWav(RawEntryBytes.GetDecompressed(entry));
+            var bytes = RawEntryBytes.GetDecompressed(entry);
+            return EntryTypeClassifier.LooksLikeRiffWav(bytes) ? ".wav"
+                : LevCodec.LooksLikeLev(bytes) ? ".lev"
+                : EntryTypeClassifier.TryDecodeAsLtext(bytes) is not null ? ".ltext"
+                : ".bin";
         }
         catch
         {
-            return false;
+            return ".bin";
         }
     }
 
@@ -96,10 +101,9 @@ public static class EntryExporter
     /// </summary>
     public static void ExportEntryTo(DBPFEntry entry, string filePath)
     {
-        if (entry is DBPFEntryLTEXT ltext)
+        if (entry is DBPFEntryLTEXT && EntryTypeClassifier.ReadLtext(entry) is { } text)
         {
-            entry.Decode();
-            File.WriteAllText(filePath, ltext.Text ?? string.Empty, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllText(filePath, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             return;
         }
 
@@ -119,28 +123,85 @@ public static class EntryExporter
         ExportEntryTo(entry, filePath);
 
         var tgi = entry.TGI;
-        var tgiPath = Path.Combine(folder, baseName + ".TGI");
+        var tgiPath = Path.Combine(folder, baseName + SidecarExtension);
         File.WriteAllText(tgiPath, $"{tgi.TypeID:X8}\r\n{tgi.GroupID:X8}\r\n{tgi.InstanceID:X8}\r\n");
 
         return filePath;
     }
 
+    private const string SidecarExtension = ".TGI";
+    private const string ReadableExtension = ".readable.txt";
+
+    /// <summary>The files that <see cref="ExportAll"/> would replace in <paramref name="folder"/>.</summary>
+    public static IReadOnlyList<string> ExistingFiles(IEnumerable<DBPFEntry> entries, string folder) =>
+        Existing(entries.SelectMany(FileNamesFor), folder);
+
+    private static IEnumerable<string> FileNamesFor(DBPFEntry entry)
+    {
+        try
+        {
+            return new[] { FileNameFor(entry), BaseFileName(entry) + SidecarExtension };
+        }
+        catch
+        {
+            return Array.Empty<string>(); // Its data can't be read: the export counts it as failed and writes nothing.
+        }
+    }
+
+    /// <summary>The files that <see cref="ExportAllReadable"/> would replace in <paramref name="folder"/>.</summary>
+    public static IReadOnlyList<string> ExistingReadableFiles(IEnumerable<DBPFEntry> entries, string folder) =>
+        Existing(entries.Select(e => BaseFileName(e) + ReadableExtension), folder);
+
+    private static List<string> Existing(IEnumerable<string> fileNames, string folder) =>
+        fileNames.Distinct().Select(name => Path.Combine(folder, name)).Where(File.Exists).ToList();
+
     /// <summary>
     /// Exports every entry in <paramref name="entries"/> into <paramref name="folder"/>,
     /// mirroring Ilive Reader's bulk "Export" ribbon button. Continues past individual
     /// failures (e.g. an entry that fails to decompress) instead of aborting the whole
-    /// batch, returning counts of successes/failures for the caller to report.
+    /// batch, returning counts of successes/failures for the caller to report. An entry with
+    /// the same TGI as one already exported counts as a failure: it would replace its file.
     /// </summary>
-    public static (int Succeeded, int Failed) ExportAll(IEnumerable<DBPFEntry> entries, string folder)
+    /// <exception cref="IOException">Files would be replaced and <paramref name="overwrite"/> is false; nothing was written.</exception>
+    public static (int Succeeded, int Failed) ExportAll(IReadOnlyCollection<DBPFEntry> entries, string folder, bool overwrite)
+    {
+        ThrowIfAny(ExistingFiles(entries, folder), overwrite);
+        return ExportEach(entries, entry => ExportEntryWithSidecar(entry, folder));
+    }
+
+    /// <summary>Like <see cref="ExportAll"/>, but writes the text that <paramref name="describe"/> gives for each entry.</summary>
+    public static (int Succeeded, int Failed) ExportAllReadable(
+        IReadOnlyCollection<DBPFEntry> entries, string folder, Func<DBPFEntry, string> describe, bool overwrite)
+    {
+        ThrowIfAny(ExistingReadableFiles(entries, folder), overwrite);
+        return ExportEach(entries, entry => File.WriteAllText(Path.Combine(folder, BaseFileName(entry) + ReadableExtension), describe(entry)));
+    }
+
+    private static void ThrowIfAny(IReadOnlyList<string> existing, bool overwrite)
+    {
+        if (existing.Count > 0 && !overwrite)
+        {
+            throw new IOException($"{existing.Count} file(s) already exist, for example {existing[0]}. Nothing was exported.");
+        }
+    }
+
+    private static (int Succeeded, int Failed) ExportEach(IEnumerable<DBPFEntry> entries, Action<DBPFEntry> export)
     {
         var succeeded = 0;
         var failed = 0;
+        var exported = new HashSet<string>();
 
         foreach (var entry in entries)
         {
             try
             {
-                ExportEntryWithSidecar(entry, folder);
+                if (!exported.Add(BaseFileName(entry)))
+                {
+                    failed++;
+                    continue;
+                }
+
+                export(entry);
                 succeeded++;
             }
             catch

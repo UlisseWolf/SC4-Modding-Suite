@@ -24,11 +24,6 @@ public partial class DatCompareDialog : Window
 
     private DatCompareDialogViewModel ViewModel => (DatCompareDialogViewModel)DataContext!;
 
-    private static readonly FilePickerFileType Sc4PackageFileType = new("File SC4 (DBPF)")
-    {
-        Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model", "*.sc4radio" },
-    };
-
     private async void OnBrowseFile1Click(object? sender, RoutedEventArgs e)
     {
         var path = await PickFileAsync();
@@ -53,7 +48,7 @@ public partial class DatCompareDialog : Window
         {
             Title = "Choose a .dat file",
             AllowMultiple = false,
-            FileTypeFilter = new List<FilePickerFileType> { Sc4PackageFileType, FilePickerFileTypes.All },
+            FileTypeFilter = new List<FilePickerFileType> { FilePickerTypes.Packages, FilePickerFileTypes.All },
         });
 
         return files.FirstOrDefault()?.TryGetLocalPath();

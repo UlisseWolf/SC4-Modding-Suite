@@ -16,6 +16,11 @@ namespace SC4ModdingSuite.Models;
 /// implementation doesn't fully understand this format well enough to write it back out.
 /// This only reproduces what's confirmed, not the unnamed fields (see
 /// <see cref="KnownFormats"/>'s note on TLO/LDAT/EFFDIR/MAD).
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// Read-only, so an error here can show a wrong value but not damage a file.
+/// </para>
 /// </summary>
 public static class F1bCodec
 {
@@ -31,13 +36,13 @@ public static class F1bCodec
             return false;
         }
 
-        var f1bType = BitConverter.ToUInt32(input, 0);
-        var entries = BitConverter.ToUInt32(input, 4);
-        var unknown1 = BitConverter.ToUInt32(input, 8);
-        var unknown2 = BitConverter.ToUInt32(input, 12);
+        var f1bType = LittleEndian.ToUInt32(input, 0);
+        var entries = LittleEndian.ToUInt32(input, 4);
+        var unknown1 = LittleEndian.ToUInt32(input, 8);
+        var unknown2 = LittleEndian.ToUInt32(input, 12);
         var unknown3 = new byte[16];
         Array.Copy(input, 16, unknown3, 0, 16);
-        var entries2 = BitConverter.ToUInt32(input, 32);
+        var entries2 = LittleEndian.ToUInt32(input, 32);
 
         var maxFrames = (uint)((input.Length - 36) / 8);
         var actualFrames = Math.Min(entries2, maxFrames);
@@ -48,7 +53,7 @@ public static class F1bCodec
         {
             frames[i] = new F1bFrame(
                 input[offset], input[offset + 1],
-                BitConverter.ToUInt16(input, offset + 2),
+                LittleEndian.ToUInt16(input, offset + 2),
                 input[offset + 4], input[offset + 5], input[offset + 6], input[offset + 7]);
             offset += 8;
         }

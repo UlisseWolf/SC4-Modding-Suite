@@ -92,6 +92,13 @@ public sealed class T21ObjectRowViewModel : ViewModelBase
     /// <summary>Short label for the grid row / list, e.g. "Prop  0x1234ABCD".</summary>
     public string Summary => $"{ObjectType}  {IidsText.Split(',').FirstOrDefault()?.Trim()}";
 
+    /// <summary>
+    /// The values this row was read from, and what the row gave for them before any change.
+    /// The fields can't hold everything (value 10, a rotation above 3, all the digits of a
+    /// large coordinate), so what wasn't changed is taken from here. Null for a new row.
+    /// </summary>
+    private (long[] Raw, long[] Shown)? _source;
+
     public T21ObjectRowViewModel()
     {
     }
@@ -120,15 +127,67 @@ public sealed class T21ObjectRowViewModel : ViewModelBase
         row.ZMin = (float)v[7] / 0x10000;
         row.XMax = (float)v[8] / 0x10000;
         row.ZMax = (float)v[9] / 0x10000;
-        // v[10] is always reserved/unused (Jondor writes a literal 0 there on save).
+        // v[10] is reserved/unused: a new object gets 0, like in Jondor's editor.
         row.ObjectKeyHex = $"0x{(uint)v[11]:X8}";
-        row.IidsText = string.Join(", ", v.Skip(12).Select(iid => $"0x{(uint)iid:X8}"));
+        row.IidsText = string.Join(", ", v.Skip(FirstIid).Select(iid => $"0x{(uint)iid:X8}"));
+        row._source = (v, row.ShownValues());
 
         return row;
     }
 
     /// <summary>Builds the raw value list for this row's <c>LotConfigPropertyLotObject</c>-style property (Jondor's own <c>saveData</c> write loop).</summary>
     public long[] ToRawValues()
+    {
+        var shown = ShownValues();
+        if (_source is not { } source)
+        {
+            return shown;
+        }
+
+        var fields = shown.Take(FirstIid)
+            .Select((value, i) => value == source.Shown[i] ? source.Raw[i] : value).ToArray();
+
+        // LOD and Flag share a value: changing one must not touch the other.
+        fields[LodAndFlag] = Pick(~FlagBits) | Pick(FlagBits);
+        var iids = shown.Skip(FirstIid).ToArray();
+        var areIidsUnchanged = iids.SequenceEqual(source.Shown.Skip(FirstIid));
+        return fields.Concat(areIidsUnchanged ? source.Raw.Skip(FirstIid) : iids).ToArray();
+
+        long Pick(long bits) =>
+            ((shown[LodAndFlag] & bits) == (source.Shown[LodAndFlag] & bits) ? source.Raw : shown)[LodAndFlag] & bits;
+    }
+
+    /// <summary>Every field as it is shown, to see whether anything was changed.</summary>
+    public string FieldsText() => FormattableString.Invariant(
+        $"{ObjectType}|{Lod}|{Flag}|{Rotation}|{X}|{Y}|{Z}|{XMin}|{ZMin}|{XMax}|{ZMax}|{ObjectKeyHex}|{IidsText}");
+
+    /// <summary>A new row with the same values, those the fields can't show included.</summary>
+    public T21ObjectRowViewModel Copy() => new()
+    {
+        ObjectType = ObjectType,
+        Lod = Lod,
+        Flag = Flag,
+        Rotation = Rotation,
+        X = X,
+        Y = Y,
+        Z = Z,
+        XMin = XMin,
+        ZMin = ZMin,
+        XMax = XMax,
+        ZMax = ZMax,
+        ObjectKeyHex = ObjectKeyHex,
+        IidsText = IidsText,
+        _source = _source,
+    };
+
+    /// <summary>Position of the value that holds the LOD and, in its lowest bits, the Flag.</summary>
+    private const int LodAndFlag = 1;
+    private const long FlagBits = 0x0F;
+
+    /// <summary>Position of the first IID; the values before it are one field each.</summary>
+    private const int FirstIid = 12;
+
+    private long[] ShownValues()
     {
         var rotIndex = Math.Max(0, T21Constants.RotationOptions.ToList().IndexOf(Rotation));
 

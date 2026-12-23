@@ -75,7 +75,7 @@ public sealed class InsertBatchDialogViewModel : ViewModelBase
                 var compress = parts.Length > 4 && parts[4].Trim().Equals("Y", StringComparison.OrdinalIgnoreCase);
 
                 var bytes = File.ReadAllBytes(path);
-                var entry = _document.Service.AddNewEntry(new TGI(type, group, instance), bytes, compress);
+                var entry = _document.Service.AddNewEntry(TgiFactory.Exact(type, group, instance), bytes, compress);
                 if (entry is null)
                 {
                     failed.Add($"Line {lineNumber + 1}: could not create the entry.");

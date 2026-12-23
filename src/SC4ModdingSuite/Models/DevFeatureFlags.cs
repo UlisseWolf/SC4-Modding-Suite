@@ -24,15 +24,12 @@ public static class DevFeatureFlags
 {
     private const string FileName = "dev-features.toml";
 
-    private static string FolderPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SC4ModdingSuite");
-
     /// <summary>True only if the (unshipped, hand-placed) flag file exists and sets <c>nam_development_suite = true</c>.</summary>
     public static bool IsNamDevelopmentSuiteEnabled()
     {
         try
         {
-            var path = Path.Combine(FolderPath, FileName);
+            var path = Path.Combine(AppDataFolder.Root, FileName);
             if (!File.Exists(path))
             {
                 return false;

@@ -12,6 +12,11 @@ namespace SC4ModdingSuite.Models;
 /// row is column titles (tab-separated, CRLF-terminated), each following row is that
 /// many tab-separated values (one column each), until the next <c>#</c> or the end of the
 /// content.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// SAVE is off if it would change an unedited entry (see <see cref="LosslessSave"/>).
+/// </para>
 /// </summary>
 public static class LevCodec
 {
@@ -83,74 +88,88 @@ public static class LevCodec
             var lineBlock = nextHash == -1 ? rest : rest[..nextHash];
             rest = nextHash == -1 ? string.Empty : rest[(nextHash + 1)..];
 
-            var section = new LevSection(new List<LevColumn>());
-            var isTitle = true;
-            var length = lineBlock.Length;
-
-            var i = 0;
-            if (length > 0 && lineBlock[0] == '\t')
-            {
-                i = 1; // skip the leading tab, matching DecodeLev exactly
-            }
-
-            var col = 0;
-            var prev = i;
-            for (; i < length; i++)
-            {
-                var c = lineBlock[i];
-                if (c != '\t' && c != '\r')
-                {
-                    continue;
-                }
-
-                var token = lineBlock.Substring(prev, i - prev);
-                prev = i + 1;
-
-                if (isTitle)
-                {
-                    section.Columns.Add(new LevColumn(token, new List<string>()));
-                }
-                else
-                {
-                    while (col >= section.Columns.Count)
-                    {
-                        section.Columns.Add(new LevColumn(string.Empty, new List<string>()));
-                    }
-
-                    section.Columns[col].Values.Add(token);
-                }
-
-                col++;
-
-                if (c == '\r')
-                {
-                    if (isTitle)
-                    {
-                        isTitle = false;
-                    }
-
-                    col = 0;
-                    i++; // skip the \r we just matched, then also skip a following \n and \t
-                    if (i < length && lineBlock[i] == '\n')
-                    {
-                        i++;
-                    }
-
-                    if (i < length && lineBlock[i] == '\t')
-                    {
-                        i++;
-                    }
-
-                    prev = i;
-                    i--; // the for-loop's own i++ will land back on `prev`
-                }
-            }
-
-            sections.Add(section);
+            sections.Add(DecodeSection(lineBlock));
         }
 
         data = new LevData(header, sections);
         return true;
+    }
+
+    /// <summary>One "#" section: a row of column titles, then rows of values, all tab-separated.</summary>
+    private static LevSection DecodeSection(string lineBlock)
+    {
+        var section = new LevSection(new List<LevColumn>());
+        var isTitle = true;
+        var length = lineBlock.Length;
+
+        var i = 0;
+        if (length > 0 && lineBlock[0] == '\t')
+        {
+            i = 1; // skip the leading tab, matching DecodeLev exactly
+        }
+
+        var col = 0;
+        var prev = i;
+        for (; i < length; i++)
+        {
+            var c = lineBlock[i];
+            if (c != '\t' && c != '\r')
+            {
+                continue;
+            }
+
+            var token = lineBlock.Substring(prev, i - prev);
+            prev = i + 1;
+
+            if (isTitle)
+            {
+                section.Columns.Add(new LevColumn(token, new List<string>()));
+            }
+            else
+            {
+                AddValue(section, col, token);
+            }
+
+            col++;
+
+            if (c == '\r')
+            {
+                isTitle = false;
+                col = 0;
+                prev = StartOfNextRow(lineBlock, i);
+                i = prev - 1; // the for-loop's own i++ will land back on `prev`
+            }
+        }
+
+        return section;
+    }
+
+    /// <summary>Adds a value to a column; a row longer than the title row gets untitled columns.</summary>
+    private static void AddValue(LevSection section, int column, string value)
+    {
+        while (column >= section.Columns.Count)
+        {
+            section.Columns.Add(new LevColumn(string.Empty, new List<string>()));
+        }
+
+        section.Columns[column].Values.Add(value);
+    }
+
+    /// <summary>Past the "\r" at <paramref name="lineEnd"/>, and a following "\n" and tab.</summary>
+    private static int StartOfNextRow(string text, int lineEnd)
+    {
+        var next = lineEnd + 1;
+        if (next < text.Length && text[next] == '\n')
+        {
+            next++;
+        }
+
+        if (next < text.Length && text[next] == '\t')
+        {
+            next++;
+        }
+
+        return next;
     }
 
     public static byte[] Encode(LevData data)

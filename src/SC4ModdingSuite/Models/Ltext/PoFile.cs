@@ -29,6 +29,11 @@ public sealed record PoEntry(string Msgctxt, string Msgid, string Msgstr);
 /// </summary>
 public static class PoFile
 {
+    private const string ContextKeyword = "msgctxt";
+    private const string IdKeyword = "msgid";
+    private const string TextKeyword = "msgstr";
+    private static readonly string[] Keywords = { ContextKeyword, IdKeyword, TextKeyword };
+
     /// <summary>
     /// Parses a .po/.pot file's translatable entries. The leading header entry (empty
     /// <c>msgid</c>) is skipped - it carries file metadata (language, charset, generator),
@@ -37,74 +42,43 @@ public static class PoFile
     public static List<PoEntry> Parse(string path)
     {
         var entries = new List<PoEntry>();
-        var lines = File.ReadAllLines(path);
+        var fields = new Dictionary<string, string>();
 
-        string? msgctxt = null;
-        string? msgid = null;
-        string? msgstr = null;
-
-        // Which of the three fields the next bare quoted-string continuation line (Poedit
-        // wraps long strings across several "..." lines with no keyword) belongs to.
-        var field = 0; // 0 = none, 1 = msgctxt, 2 = msgid, 3 = msgstr
+        // Which field the next bare quoted-string line continues: Poedit wraps long strings
+        // across several "..." lines with no keyword.
+        string? current = null;
 
         void FlushEntry()
         {
-            if (msgid is not null && msgctxt is not null)
+            if (fields.TryGetValue(ContextKeyword, out var context) && fields.TryGetValue(IdKeyword, out var id))
             {
-                entries.Add(new PoEntry(msgctxt, msgid, msgstr ?? string.Empty));
+                entries.Add(new PoEntry(context, id, fields.GetValueOrDefault(TextKeyword, string.Empty)));
             }
 
-            msgctxt = null;
-            msgid = null;
-            msgstr = null;
-            field = 0;
+            fields.Clear();
+            current = null;
         }
 
-        foreach (var rawLine in lines)
+        foreach (var rawLine in File.ReadAllLines(path))
         {
             var line = rawLine.Trim();
-
             if (line.Length == 0)
             {
                 FlushEntry();
-                continue;
+            }
+            else if (Array.Find(Keywords, k => line.StartsWith(k + " ", StringComparison.Ordinal)) is { } keyword)
+            {
+                fields[keyword] = fields.GetValueOrDefault(keyword, string.Empty) + UnescapeQuoted(line[(keyword.Length + 1)..]);
+                current = keyword;
+            }
+            else if (current is not null && line.StartsWith('"') && line.EndsWith('"'))
+            {
+                fields[current] += UnescapeQuoted(line);
             }
 
-            if (line.StartsWith('#'))
-            {
-                continue;
-            }
-
-            if (line.StartsWith("msgctxt ", StringComparison.Ordinal))
-            {
-                msgctxt = (msgctxt ?? string.Empty) + UnescapeQuoted(line["msgctxt ".Length..]);
-                field = 1;
-            }
-            else if (line.StartsWith("msgid ", StringComparison.Ordinal))
-            {
-                msgid = (msgid ?? string.Empty) + UnescapeQuoted(line["msgid ".Length..]);
-                field = 2;
-            }
-            else if (line.StartsWith("msgstr ", StringComparison.Ordinal))
-            {
-                msgstr = (msgstr ?? string.Empty) + UnescapeQuoted(line["msgstr ".Length..]);
-                field = 3;
-            }
-            else if (line.StartsWith('"') && line.EndsWith('"'))
-            {
-                // A continuation line for whichever field we were last reading.
-                var chunk = UnescapeQuoted(line);
-                switch (field)
-                {
-                    case 1: msgctxt += chunk; break;
-                    case 2: msgid += chunk; break;
-                    case 3: msgstr += chunk; break;
-                }
-            }
-            // Anything else (msgid_plural, msgstr[0], stray comments, ...) is outside the
-            // small subset this app writes/needs, and is silently ignored rather than
-            // rejecting the whole file - Poedit tolerates the same kind of forward
-            // compatibility from other tools.
+            // Anything else (comments, msgid_plural, msgstr[0], ...) is outside the small
+            // subset this app writes/needs, and is ignored rather than rejecting the whole
+            // file - Poedit tolerates the same from other tools.
         }
 
         FlushEntry();

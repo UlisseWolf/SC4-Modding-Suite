@@ -28,6 +28,10 @@ public sealed class MergeDialogViewModel : ViewModelBase
 
         RemoveSelectedCommand = new RelayCommand(_ => RemoveSelected(), _ => SelectedSourceFile is not null);
         MergeCommand = new RelayCommand(_ => Merge(), _ => SourceFiles.Count > 0);
+
+        // A button only asks CanExecute again when told to: without this, MERGE kept the
+        // disabled state it has when the dialog opens with an empty list.
+        SourceFiles.CollectionChanged += (_, _) => MergeCommand.RaiseCanExecuteChanged();
     }
 
     public ObservableCollection<string> SourceFiles { get; } = new();
@@ -36,7 +40,13 @@ public sealed class MergeDialogViewModel : ViewModelBase
     public string? SelectedSourceFile
     {
         get => _selectedSourceFile;
-        set => SetField(ref _selectedSourceFile, value);
+        set
+        {
+            if (SetField(ref _selectedSourceFile, value))
+            {
+                RemoveSelectedCommand.RaiseCanExecuteChanged();
+            }
+        }
     }
 
     /// <summary>True only if a document is open in the active MDI tab - mirrors DlgMerge's <c>m_iMode</c> being available at all.</summary>
@@ -150,9 +160,7 @@ public sealed class MergeDialogViewModel : ViewModelBase
             foreach (var entry in file.ListOfEntries)
             {
                 var tgi = entry.TGI;
-                if (tgi.TypeID == DbpfWriter.DirectoryTgi.TypeID
-                    && tgi.GroupID == DbpfWriter.DirectoryTgi.GroupID
-                    && tgi.InstanceID == DbpfWriter.DirectoryTgi.InstanceID)
+                if (tgi.IsExactly(DbpfWriter.DirectoryTgi))
                 {
                     continue;
                 }

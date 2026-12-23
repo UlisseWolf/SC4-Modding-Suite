@@ -88,7 +88,8 @@ Pre-built, self-contained binaries (no .NET installation needed) are published o
 
 - **Open / New / Save / Save As** with a dedicated package writer ported from Ilive Reader.
   SC4's core `SimCity_1.dat`–`SimCity_5.dat` and `SimCityLocale.dat` open normally, but
-  in-place saving is blocked (use *Save As*), protecting your game installation.
+  the application never overwrites them (use *Save As* with another name), protecting your
+  game installation. This also applies to the MCP write tools.
 - **Browse every entry** with type classification, TGI, size and compression state; filter
   by Type, Group or Instance.
 - **TGI Editor:** masked batch edits (`#` keeps the existing digit) across many entries, or
@@ -99,9 +100,9 @@ Pre-built, self-contained binaries (no .NET installation needed) are published o
   **Select From List**, which selects every entry matching a TGI list from the clipboard.
 - **Import / Export:** extract any entry, replace an entry from a file, export a whole
   package (raw or readable text), save decoded data, and write header dumps. Exported file
-  names follow Ilive Reader's convention, so they stay interchangeable.
+  names follow Ilive Reader's convention, so they stay interchangeable. Files already in the
+  folder are replaced only if you confirm.
 - **Compare DATs**, **Merge DATs** and **Directory Sync** between packages.
-- **Compression control:** toggle QFS compression per entry.
 
 ### Exemplar / Cohort properties
 
@@ -147,7 +148,8 @@ Pre-built, self-contained binaries (no .NET installation needed) are published o
 ### T21 network lot editor
 
 A dedicated form for T21 exemplars: IID, slope-based prop selection, pattern flags and
-rotation/flip per placed object. Ported from Jondor's standalone T21 Editor.
+rotation/flip per placed object. Ported from Jondor's standalone T21 Editor. SAVE changes only
+what you edited: properties and objects that the form can't show are kept.
 
 ### Analysis tools
 
@@ -289,7 +291,9 @@ Keep the repository in its own dedicated folder: SDK-style projects glob every f
 them, so cloning straight into a huge directory (such as your Desktop) can make restore and
 build appear to hang.
 
-Continuous integration builds on Windows, macOS and Ubuntu 26.04. Pushing a `vMAJOR.MINOR.PATCH` tag
+Run the tests with `dotnet test SC4ModdingSuite.slnx -c Release`.
+
+Continuous integration builds and tests on Windows, macOS and Ubuntu 26.04. Pushing a `vMAJOR.MINOR.PATCH` tag
 publishes a stable release with self-contained archives for each platform; every push to
 `master` refreshes a `latest` pre-release.
 
@@ -312,6 +316,7 @@ src/SC4ModdingSuite/
 ├── Mcp/                    MCP server (JSON-RPC over HTTP) and tools
 ├── Themes/, Localization/  TOML themes and language files
 └── Libs/csDBPF.dll         Vendored third-party dependency
+tests/SC4ModdingSuite.Tests/  Automated tests (xUnit)
 ```
 
 ## Third-party components

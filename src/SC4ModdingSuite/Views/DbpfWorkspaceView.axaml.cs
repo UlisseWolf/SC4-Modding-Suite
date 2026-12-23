@@ -93,6 +93,11 @@ public partial class DbpfWorkspaceView : UserControl
     /// <summary>"TRANSLATIONS..." - opens the LTEXT Translation Grid (see LtextTranslationDialog).</summary>
     private async void OnShowLtextTranslationGridClick(object? sender, RoutedEventArgs e)
     {
+        if (!ViewModel.CanOpenLtextTranslationGrid())
+        {
+            return;
+        }
+
         var dialog = new LtextTranslationDialog(ViewModel);
         await dialog.ShowDialog(OwnerWindow);
     }
@@ -456,7 +461,7 @@ public partial class DbpfWorkspaceView : UserControl
         var message = selected.Count == 1
             ? $"Delete {selected.First().EntryType} entry (I: {selected.First().InstanceHex})?"
             : $"Delete {selected.Count} selected entries?";
-        if (!await ConfirmAsync("Delete entries", message + "\n\nThe file on disk only changes when you save."))
+        if (!await ConfirmDialog.AskAsync(OwnerWindow, "Delete entries", message + "\n\nThe file on disk only changes when you save.", "DELETE"))
         {
             return;
         }
@@ -467,44 +472,6 @@ public partial class DbpfWorkspaceView : UserControl
             EntriesListBox.ScrollIntoView(next);
         }
         EntriesListBox.Focus();
-    }
-
-    /// <summary>Small Yes/No dialog built in code - the app has no generic message box of its own.</summary>
-    private async System.Threading.Tasks.Task<bool> ConfirmAsync(string title, string message)
-    {
-        var result = false;
-        var dialog = new Window
-        {
-            Title = title,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        };
-
-        var yes = new Button { Content = "DELETE", Margin = new Avalonia.Thickness(0, 0, 8, 0), IsDefault = true };
-        yes.Classes.Add("danger");
-        var no = new Button { Content = "CANCEL", IsCancel = true };
-        yes.Click += (_, _) => { result = true; dialog.Close(); };
-        no.Click += (_, _) => dialog.Close();
-
-        dialog.Content = new StackPanel
-        {
-            Margin = new Avalonia.Thickness(16),
-            MaxWidth = 420,
-            Children =
-            {
-                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(0, 0, 0, 12) },
-                new StackPanel
-                {
-                    Orientation = Avalonia.Layout.Orientation.Horizontal,
-                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-                    Children = { yes, no },
-                },
-            },
-        };
-
-        await dialog.ShowDialog(OwnerWindow);
-        return result;
     }
 
     private async System.Threading.Tasks.Task CopyTgiAsync()
@@ -725,7 +692,7 @@ public partial class DbpfWorkspaceView : UserControl
             SuggestedFileName = $"{suggestedName}_LHD{suggestedExtension}",
             FileTypeChoices = new List<FilePickerFileType>
             {
-                new("File SC4 (DBPF)") { Patterns = new[] { "*.dat", "*.sc4lot", "*.sc4desc", "*.sc4model" } },
+                FilePickerTypes.Plugins,
                 FilePickerFileTypes.All,
             },
         });
@@ -768,7 +735,10 @@ public partial class DbpfWorkspaceView : UserControl
             return;
         }
 
-        ViewModel.ExportSelectedEntriesDecoded(entries, path);
+        if (await ConfirmDialog.AskToReplaceAsync(OwnerWindow, EntryExporter.ExistingFiles(entries, path).Count))
+        {
+            ViewModel.ExportSelectedEntriesDecoded(entries, path, overwrite: true);
+        }
     }
 
     private async void OnExportReadableClick(object? sender, RoutedEventArgs e)
@@ -791,7 +761,10 @@ public partial class DbpfWorkspaceView : UserControl
             return;
         }
 
-        ViewModel.ExportSelectedEntriesReadable(entries, path);
+        if (await ConfirmDialog.AskToReplaceAsync(OwnerWindow, EntryExporter.ExistingReadableFiles(entries, path).Count))
+        {
+            ViewModel.ExportSelectedEntriesReadable(entries, path, overwrite: true);
+        }
     }
 
     private async void OnSaveHeaderTxtClick(object? sender, RoutedEventArgs e)

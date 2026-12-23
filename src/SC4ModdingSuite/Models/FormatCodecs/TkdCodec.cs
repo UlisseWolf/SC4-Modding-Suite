@@ -13,6 +13,10 @@ namespace SC4ModdingSuite.Models;
 /// no loss, matching how an MFC <c>CString</c> (single-byte-per-char, which is what wrote
 /// this format) treats arbitrary bytes; UTF-8 would corrupt the header's non-ASCII/binary
 /// bytes (a length field, not real text) on the way back out.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// </para>
 /// </summary>
 public static class TkdCodec
 {
@@ -98,7 +102,7 @@ public static class TkdCodec
         {
             // *(DWORD*)(header+4) = csTdk.GetLength() + 8;  (little-endian, matching x86)
             var sizeField = contentBytes.Length + 8;
-            BitConverter.GetBytes(sizeField).CopyTo(header, 4);
+            LittleEndian.GetBytes(sizeField).CopyTo(header, 4);
         }
 
         var totalSize = contentBytes.Length + data.HeaderSize + 4;

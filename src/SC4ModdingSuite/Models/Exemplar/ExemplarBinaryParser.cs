@@ -53,12 +53,20 @@ public sealed record ParsedExemplar
 /// <c>Occupant Size=Float32:3:{15.997,43.539001,20.351999}</c> came out as 15997, ...;
 /// everything here is parsed with <see cref="CultureInfo.InvariantCulture"/>.
 /// </para>
+///
+/// <para>
+/// Confidence: the order of the parent cohort in text exemplars is <b>verified</b> in the game's
+/// code; the rest is <b>probable</b>, as no check on real files is recorded.
+/// </para>
 /// </summary>
 public static class ExemplarBinaryParser
 {
+    private const int PropertyCountOffset = 20;
+    private const int HeaderSize = 24;
+
     public static ParsedExemplar Parse(byte[]? data)
     {
-        if (data is null || data.Length < 24)
+        if (data is null || data.Length < HeaderSize)
         {
             return new ParsedExemplar { Error = "File is too short to contain a valid Exemplar header." };
         }
@@ -75,139 +83,99 @@ public static class ExemplarBinaryParser
 
         var result = new ParsedExemplar
         {
-            ParentCohort = (BitConverter.ToUInt32(data, 8), BitConverter.ToUInt32(data, 12), BitConverter.ToUInt32(data, 16)),
+            ParentCohort = (LittleEndian.ToUInt32(data, 8), LittleEndian.ToUInt32(data, 12), LittleEndian.ToUInt32(data, 16)),
         };
 
         try
         {
-            var propCount = BitConverter.ToUInt32(data, 20);
-            var offset = 24;
-
-            for (uint i = 0; i < propCount; i++)
-            {
-                if (offset + 8 > data.Length)
-                {
-                    return result with { Error = $"Property {i}: header runs past end of file at offset 0x{offset:X}." };
-                }
-
-                var id = BitConverter.ToUInt32(data, offset);
-                offset += 4;
-                var rawType = BitConverter.ToUInt16(data, offset);
-                offset += 2;
-                var arrayFlag = BitConverter.ToUInt16(data, offset);
-                offset += 2;
-
-                object[] values;
-                DBPFProperty.PropertyDataType dataType;
-
-                switch (rawType)
-                {
-                    case 0x300: // Uint32
-                        dataType = DBPFProperty.PropertyDataType.UINT32;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => BitConverter.ToUInt32(b), out values, out var e1))
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): {e1}" };
-                        }
-
-                        break;
-
-                    case 0x700: // Sint32
-                        dataType = DBPFProperty.PropertyDataType.SINT32;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => BitConverter.ToInt32(b), out values, out var e2))
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): {e2}" };
-                        }
-
-                        break;
-
-                    case 0x900: // Float32
-                        dataType = DBPFProperty.PropertyDataType.FLOAT32;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 4, b => BitConverter.ToSingle(b), out values, out var e3))
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): {e3}" };
-                        }
-
-                        break;
-
-                    case 0x200: // Uint16
-                        dataType = DBPFProperty.PropertyDataType.UINT16;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 2, b => BitConverter.ToUInt16(b), out values, out var e7))
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): {e7}" };
-                        }
-
-                        break;
-
-                    case 0x100: // Uint8
-                        dataType = DBPFProperty.PropertyDataType.UINT8;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 1, b => b[0], out values, out var e4))
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): {e4}" };
-                        }
-
-                        break;
-
-                    case 0xB00: // Sint8/Bool
-                        dataType = DBPFProperty.PropertyDataType.BOOL;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 1, b => b[0] != 0, out values, out var e5))
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): {e5}" };
-                        }
-
-                        break;
-
-                    case 0x800: // Sint64
-                        dataType = DBPFProperty.PropertyDataType.SINT64;
-                        if (!TryReadNumeric(data, ref offset, arrayFlag, 8, b => BitConverter.ToInt64(b), out values, out var e6))
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): {e6}" };
-                        }
-
-                        break;
-
-                    case 0xC00: // String
-                        dataType = DBPFProperty.PropertyDataType.STRING;
-                        if (offset + 5 > data.Length)
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): string length header runs past end of file." };
-                        }
-
-                        offset += 1; // rep byte, unused for strings
-                        var length = BitConverter.ToUInt32(data, offset);
-                        offset += 4;
-                        if (offset + length > data.Length)
-                        {
-                            return result with { Error = $"Property {i} (ID 0x{id:X8}): string data ({length} bytes) runs past end of file." };
-                        }
-
-                        values = new object[] { Encoding.Latin1.GetString(data, offset, (int)length) };
-                        offset += (int)length;
-                        break;
-
-                    default:
-                        return result with
-                        {
-                            Error = $"Property {i} (ID 0x{id:X8}) at offset 0x{offset - 8:X}: unrecognized data type 0x{rawType:X}.",
-                        };
-                }
-
-                result.Properties.Add(new ParsedExemplarProperty { Id = id, DataType = dataType, Values = values });
-            }
-
-            if (offset != data.Length)
-            {
-                return result with
-                {
-                    Error = $"Decoded all {propCount} properties, but {data.Length - offset} trailing byte(s) remain unaccounted for.",
-                };
-            }
-
-            return result with { IsWellFormed = true };
+            return ParseProperties(data, result);
         }
         catch (Exception ex)
         {
             return result with { Error = $"Unexpected error while parsing: {ex.Message}" };
         }
+    }
+
+    private static ParsedExemplar ParseProperties(byte[] data, ParsedExemplar result)
+    {
+        var propCount = LittleEndian.ToUInt32(data, PropertyCountOffset);
+        var offset = HeaderSize;
+
+        for (uint i = 0; i < propCount; i++)
+        {
+            if (offset + 8 > data.Length)
+            {
+                return result with { Error = $"Property {i}: header runs past end of file at offset 0x{offset:X}." };
+            }
+
+            var start = offset;
+            var id = LittleEndian.ToUInt32(data, offset);
+            var rawType = LittleEndian.ToUInt16(data, offset + 4);
+            var arrayFlag = LittleEndian.ToUInt16(data, offset + 6);
+            offset += 8;
+
+            if (FindBinaryType(rawType) is not { } type)
+            {
+                return result with { Error = $"Property {i} (ID 0x{id:X8}) at offset 0x{start:X}: unrecognized data type 0x{rawType:X}." };
+            }
+
+            var read = type.ReadOne is null
+                ? TryReadString(data, ref offset, out var values, out var error)
+                : TryReadNumeric(data, ref offset, arrayFlag, type.Size, type.ReadOne, out values, out error);
+            if (!read)
+            {
+                return result with { Error = $"Property {i} (ID 0x{id:X8}): {error}" };
+            }
+
+            result.Properties.Add(new ParsedExemplarProperty { Id = id, DataType = type.DataType, Values = values });
+        }
+
+        return offset == data.Length
+            ? result with { IsWellFormed = true }
+            : result with
+            {
+                Error = $"Decoded all {propCount} properties, but {data.Length - offset} trailing byte(s) remain unaccounted for.",
+            };
+    }
+
+    /// <summary>One value type of the binary format. <c>ReadOne</c> is null for strings, which have a layout of their own.</summary>
+    private sealed record BinaryType(DBPFProperty.PropertyDataType DataType, int Size, Func<byte[], object>? ReadOne);
+
+    private static BinaryType? FindBinaryType(ushort code) => code switch
+    {
+        0x100 => new(DBPFProperty.PropertyDataType.UINT8, 1, b => b[0]),
+        0x200 => new(DBPFProperty.PropertyDataType.UINT16, 2, b => LittleEndian.ToUInt16(b)),
+        0x300 => new(DBPFProperty.PropertyDataType.UINT32, 4, b => LittleEndian.ToUInt32(b)),
+        0x700 => new(DBPFProperty.PropertyDataType.SINT32, 4, b => LittleEndian.ToInt32(b)),
+        0x800 => new(DBPFProperty.PropertyDataType.SINT64, 8, b => LittleEndian.ToInt64(b)),
+        0x900 => new(DBPFProperty.PropertyDataType.FLOAT32, 4, b => LittleEndian.ToSingle(b)),
+        0xB00 => new(DBPFProperty.PropertyDataType.BOOL, 1, b => b[0] != 0), // Sint8/Bool
+        0xC00 => new(DBPFProperty.PropertyDataType.STRING, 0, null),
+        _ => null,
+    };
+
+    /// <summary>A string: 1 unused byte, its length in bytes, then single-byte characters.</summary>
+    private static bool TryReadString(byte[] data, ref int offset, out object[] values, out string error)
+    {
+        values = Array.Empty<object>();
+        error = string.Empty;
+        if (offset + 5 > data.Length)
+        {
+            error = "string length header runs past end of file.";
+            return false;
+        }
+
+        var length = LittleEndian.ToUInt32(data, offset + 1);
+        offset += 5;
+        if (offset + length > data.Length)
+        {
+            error = $"string data ({length} bytes) runs past end of file.";
+            return false;
+        }
+
+        values = new object[] { Encoding.Latin1.GetString(data, offset, (int)length) };
+        offset += (int)length;
+        return true;
     }
 
     /// <summary>
@@ -237,7 +205,7 @@ public static class ExemplarBinaryParser
             }
 
             offset += 1;
-            var rep = BitConverter.ToUInt16(data, offset);
+            var rep = LittleEndian.ToUInt16(data, offset);
             offset += 2;
             offset += 2;
 
@@ -276,8 +244,12 @@ public static class ExemplarBinaryParser
         @"^0x(?<id>[0-9a-fA-F]{1,8}):\{""(?<name>.*?)""\}=(?<type>\w+):(?<count>\d+):\{(?<values>.*)\}$",
         RegexOptions.CultureInvariant);
 
+    // ParentCohort=Key:{Group,Instance,Type} - not the Type, Group, Instance order of the
+    // binary header. Verified in the disassembly of SimCity 4.exe 1.1.641: the "Key:{" reader
+    // (0x0067DFD0) stores the three numbers, in this order, at offsets +4, +8 and +0 of the
+    // resource key, whose layout is type, group, instance (gzcom-dll, cGZPersistResourceKey).
     private static readonly Regex TextParentCohort = new(
-        @"^ParentCohort=Key:\{0x(?<t>[0-9a-fA-F]+),0x(?<g>[0-9a-fA-F]+),0x(?<i>[0-9a-fA-F]+)\}$",
+        @"^ParentCohort=Key:\{0x(?<g>[0-9a-fA-F]+),0x(?<i>[0-9a-fA-F]+),0x(?<t>[0-9a-fA-F]+)\}$",
         RegexOptions.CultureInvariant);
 
     /// <summary>Text-format (EQZT/CQZT) Exemplar/Cohort - see the class remarks.</summary>
@@ -313,38 +285,11 @@ public static class ExemplarBinaryParser
                     continue;
                 }
 
-                var match = TextPropertyLine.Match(line);
-                if (!match.Success)
+                var error = AddTextProperty(line, result.Properties);
+                if (error is not null)
                 {
-                    return result with { Error = $"Line {n + 1}: not a property line: {line}" };
+                    return result with { Error = $"Line {n + 1}{error}" };
                 }
-
-                var id = ParseHexU32(match.Groups["id"].Value);
-                var typeName = match.Groups["type"].Value;
-                var valuesText = match.Groups["values"].Value;
-
-                if (typeName.Equals("String", StringComparison.OrdinalIgnoreCase))
-                {
-                    var text = valuesText.Length >= 2 && valuesText[0] == '"' && valuesText[^1] == '"'
-                        ? valuesText[1..^1]
-                        : valuesText;
-                    result.Properties.Add(new ParsedExemplarProperty { Id = id, DataType = DBPFProperty.PropertyDataType.STRING, Values = new object[] { text } });
-                    continue;
-                }
-
-                if (!TryMapTextType(typeName, out var dataType))
-                {
-                    return result with { Error = $"Line {n + 1} (ID 0x{id:X8}): unrecognized data type '{typeName}'." };
-                }
-
-                var parts = valuesText.Length == 0 ? Array.Empty<string>() : valuesText.Split(',');
-                var values = new object[parts.Length];
-                for (var v = 0; v < parts.Length; v++)
-                {
-                    values[v] = ParseTextValue(parts[v].Trim(), dataType);
-                }
-
-                result.Properties.Add(new ParsedExemplarProperty { Id = id, DataType = dataType, Values = values });
             }
         }
         catch (Exception ex)
@@ -358,6 +303,40 @@ public static class ExemplarBinaryParser
         }
 
         return result with { IsWellFormed = true };
+    }
+
+    /// <summary>Reads one property line into <paramref name="properties"/>.</summary>
+    /// <returns>What is wrong with the line, or null.</returns>
+    private static string? AddTextProperty(string line, List<ParsedExemplarProperty> properties)
+    {
+        var match = TextPropertyLine.Match(line);
+        if (!match.Success)
+        {
+            return $": not a property line: {line}";
+        }
+
+        var id = ParseHexU32(match.Groups["id"].Value);
+        var typeName = match.Groups["type"].Value;
+        var valuesText = match.Groups["values"].Value;
+
+        if (typeName.Equals("String", StringComparison.OrdinalIgnoreCase))
+        {
+            var quoted = valuesText.Length >= 2 && valuesText[0] == '"' && valuesText[^1] == '"';
+            var text = quoted ? valuesText[1..^1] : valuesText;
+            properties.Add(new ParsedExemplarProperty { Id = id, DataType = DBPFProperty.PropertyDataType.STRING, Values = new object[] { text } });
+            return null;
+        }
+
+        if (!TryMapTextType(typeName, out var dataType))
+        {
+            return $" (ID 0x{id:X8}): unrecognized data type '{typeName}'.";
+        }
+
+        var values = valuesText.Length == 0
+            ? Array.Empty<object>()
+            : valuesText.Split(',').Select(v => ParseTextValue(v.Trim(), dataType)).ToArray();
+        properties.Add(new ParsedExemplarProperty { Id = id, DataType = dataType, Values = values });
+        return null;
     }
 
     private static bool TryMapTextType(string name, out DBPFProperty.PropertyDataType type)

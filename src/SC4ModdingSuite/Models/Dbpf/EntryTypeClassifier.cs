@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text;
 using csDBPF;
 
@@ -28,13 +31,15 @@ namespace SC4ModdingSuite.Models;
 /// Reader, <c>DBPFTGI.UI</c> in csDBPF, which already has a dedicated
 /// <see cref="DBPFEntryUI"/> class for it) - so this class does **not** special-case it
 /// to "Unknown" the way an earlier version of this app incorrectly did.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// </para>
 /// </summary>
 public static class EntryTypeClassifier
 {
-    private const uint LtextWavXaTypeId = 0x2026960B;
-
     /// <summary>True if this entry's Type ID is the one shared between WAV/LTEXT/XA.</summary>
-    public static bool IsLtextWavXaType(TGI tgi) => tgi.TypeID == LtextWavXaTypeId;
+    public static bool IsLtextWavXaType(TGI tgi) => tgi.TypeID == EntryTypeIds.LtextWavXaLev;
 
     /// <summary>True if <paramref name="data"/> starts with the RIFF container magic every WAV file has.</summary>
     public static bool LooksLikeRiffWav(byte[]? data) =>
@@ -66,6 +71,62 @@ public static class EntryTypeClassifier
         var maxChars = (data.Length - 4) / 2;
         var charCount = Math.Clamp(declaredChars, 0, maxChars);
         return Encoding.Unicode.GetString(data, 4, charCount * 2);
+    }
+
+    /// <summary>
+    /// True if the entry really holds an LTEXT. csDBPF gives the class
+    /// <see cref="DBPFEntryLTEXT"/> to everything with this Type ID outside the WAV group,
+    /// whatever its bytes are: LEV tables and XA audio too, with a null text. Trusting the
+    /// class showed them as empty texts, and saving that text destroyed them. Checked by
+    /// opening one entry of each kind with the committed csDBPF.dll.
+    /// </summary>
+    public static bool IsLtext(DBPFEntry entry) => ReadLtext(entry) is not null;
+
+    /// <summary>
+    /// The entry's text, or null if it isn't an LTEXT (see <see cref="IsLtext"/>). Also null if
+    /// its data can't be decompressed: this is asked while the window is being drawn, where an
+    /// error would close the application. The preview then reads the data and reports the error.
+    /// </summary>
+    public static string? ReadLtext(DBPFEntry entry)
+    {
+        if (!IsLtextWavXaType(entry.TGI))
+        {
+            return null;
+        }
+
+        byte[]? bytes;
+        try
+        {
+            bytes = RawEntryBytes.GetDecompressed(entry);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
+        return LooksLikeRiffWav(bytes) ? null : TryDecodeAsLtext(bytes);
+    }
+
+    /// <summary>
+    /// For work on every LTEXT of a package, where one left out without a word would be missing
+    /// from the result: stops if an entry of this Type ID can't be decompressed.
+    /// </summary>
+    /// <exception cref="InvalidDataException">Names the damaged entry.</exception>
+    public static void ThrowIfAnyIsDamaged(IEnumerable<DBPFEntry> entries)
+    {
+        foreach (var entry in entries.Where(e => IsLtextWavXaType(e.TGI)))
+        {
+            try
+            {
+                RawEntryBytes.GetDecompressed(entry);
+            }
+            catch (Exception ex)
+            {
+                var tgi = entry.TGI;
+                throw new InvalidDataException(
+                    $"entry {tgi.TypeID:X8}-{tgi.GroupID:X8}-{tgi.InstanceID:X8} is damaged and can't be decompressed.", ex);
+            }
+        }
     }
 
     /// <summary>

@@ -38,6 +38,6 @@ public static class TgiGenerator
     public static uint GenerateRandomId()
     {
         var bytes = Guid.NewGuid().ToByteArray();
-        return BitConverter.ToUInt32(bytes, 0);
+        return LittleEndian.ToUInt32(bytes, 0);
     }
 }

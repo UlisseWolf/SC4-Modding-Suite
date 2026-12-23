@@ -16,7 +16,8 @@ namespace SC4ModdingSuite.Models;
 /// (<see cref="McoCodec"/>/<see cref="LdCodec"/>), and <b>LEV</b>
 /// (<see cref="LevCodec"/> - shares this Type ID with LTEXT/WAV/XA, see
 /// <see cref="EntryTypeClassifier.IsLtextWavXaType"/>) are fully editable: the reference
-/// implementation has a complete Decode+Encode pair for all four.</description></item>
+/// implementation has a complete Decode+Encode pair for all but MCO, whose twelve plain numbers
+/// can be written back without one.</description></item>
 /// <item><description><b>HLS</b>, <b>AVP</b>, and <b>SC4Path</b>
 /// (<see cref="HlsCodec"/>/<see cref="F1bCodec"/>/<see cref="Sc4PathCodec"/>) are decoded
 /// but read-only: Ilive Reader's own <c>_hls</c>/<c>_f1b</c>/<c>_path</c> classes only
@@ -37,21 +38,21 @@ public static class KnownFormats
 {
     private static readonly Dictionary<uint, string> Names = new()
     {
-        [0x5D73A611] = "TRK - Track Definition",
-        [0x0B8D821A] = "TRK - Track Definition (secondary)",
-        [0x9D796DB4] = "TLO - Track Logic Object",
-        [0x7B1ACFCD] = "HLS - Hitlist Playlist",
-        [0x09ADCD75] = "AVP - Animation Viewpoints",
-        [0x296678F7] = "SC4Path - Network Path",
-        [0x0A5BCF4B] = "RUL - Network Rules",
-        [0xCA63E2A3] = "LUA - Lua Script",
-        [0x0A8B0E70] = "MAD - EA MAD Video",
-        [0xA2E3D533] = "KEYCFG/TAB - Keyboard Accelerator Table",
-        [0x6BE74C60] = "LDAT - Lot Data",
-        [0x29A5D1EC] = "MCO - Building Menu/Camera Preview",
-        [0xEA5118B0] = "EFFDIR - Effect Resource Tree",
-        [0xEA5118B1] = "EFFDIR - Effect Resource Tree",
-        [0x6A5B7BF5] = "DBPF - Nested Package",
+        [EntryTypeIds.Track] = "TRK - Track Definition",
+        [EntryTypeIds.TrackSecondary] = "TRK - Track Definition (secondary)",
+        [EntryTypeIds.TrackLogic] = "TLO - Track Logic Object",
+        [EntryTypeIds.Hitlist] = "HLS - Hitlist Playlist",
+        [EntryTypeIds.AnimationViewpoints] = "AVP - Animation Viewpoints",
+        [EntryTypeIds.Sc4Path] = "SC4Path - Network Path",
+        [EntryTypeIds.NetworkRules] = "RUL - Network Rules",
+        [EntryTypeIds.Lua] = "LUA - Lua Script",
+        [EntryTypeIds.MadVideo] = "MAD - EA MAD Video",
+        [EntryTypeIds.KeyConfig] = "KEYCFG/TAB - Keyboard Accelerator Table",
+        [EntryTypeIds.LotData] = "LDAT - Lot Data",
+        [EntryTypeIds.MenuPreview] = "MCO - Building Menu/Camera Preview",
+        [EntryTypeIds.EffectDirectory] = "EFFDIR - Effect Resource Tree",
+        [EntryTypeIds.EffectDirectorySecondary] = "EFFDIR - Effect Resource Tree",
+        [EntryTypeIds.NestedPackage] = "DBPF - Nested Package",
         // SC4Radio-Station station packs (.sc4radio) - see RadioStationPack.
         [RadioStationPack.TypeSong] = "SC4Radio - Song (MP3)",
         [RadioStationPack.TypeDj] = "SC4Radio - DJ announcement (MP3)",

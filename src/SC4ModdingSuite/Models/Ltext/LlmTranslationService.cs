@@ -55,28 +55,7 @@ public sealed class LlmTranslationService
             throw new InvalidOperationException("Nothing to translate - the source cell is empty.");
         }
 
-        var systemPrompt =
-            "You translate short strings from a city-building video game's in-game UI/help text " +
-            "(SimCity 4). Translate the user's message from " + sourceLanguage + " to " + targetLanguage +
-            ". Preserve any placeholder tokens, line breaks, and punctuation style exactly. " +
-            "Reply with ONLY the translated text - no quotes, no explanation, no original text.";
-
-        var requestBody = new
-        {
-            model = options.LlmModel,
-            messages = new object[]
-            {
-                new { role = "system", content = systemPrompt },
-                new { role = "user", content = sourceText },
-            },
-            temperature = 0.3,
-        };
-
-        var baseUrl = options.LlmBaseUrl.TrimEnd('/');
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.LlmApiKey);
-        request.Content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
-
+        using var request = BuildRequest(options, sourceText, sourceLanguage, targetLanguage);
         HttpResponseMessage response;
         try
         {
@@ -95,13 +74,35 @@ public sealed class LlmTranslationService
             throw new InvalidOperationException($"AI provider returned {(int)response.StatusCode}: {Truncate(detail, 300)}");
         }
 
-        var translated = TryExtractContent(responseText);
-        if (translated is null)
-        {
-            throw new InvalidOperationException("AI provider response didn't contain the expected content - check the Base URL/model in Options.");
-        }
+        return TryExtractContent(responseText)?.Trim()
+            ?? throw new InvalidOperationException("AI provider response didn't contain the expected content - check the Base URL/model in Options.");
+    }
 
-        return translated.Trim();
+    private static HttpRequestMessage BuildRequest(AppOptions options, string sourceText, string sourceLanguage, string targetLanguage)
+    {
+        var systemPrompt =
+            "You translate short strings from a city-building video game's in-game UI/help text " +
+            "(SimCity 4). Translate the user's message from " + sourceLanguage + " to " + targetLanguage +
+            ". Preserve any placeholder tokens, line breaks, and punctuation style exactly. " +
+            "Reply with ONLY the translated text - no quotes, no explanation, no original text.";
+
+        var requestBody = new
+        {
+            model = options.LlmModel,
+            messages = new object[]
+            {
+                new { role = "system", content = systemPrompt },
+                new { role = "user", content = sourceText },
+            },
+            temperature = 0.3,
+        };
+
+        var baseUrl = options.LlmBaseUrl.TrimEnd('/');
+        var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.LlmApiKey);
+        request.Content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
+
+        return request;
     }
 
     private static string? TryExtractContent(string json)

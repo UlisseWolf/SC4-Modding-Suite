@@ -85,7 +85,7 @@ public sealed class ChangeInstanceDialogViewModel : ViewModelBase
         try
         {
             var newInstance = EntryClipboard.ParseHex(NewInstanceHex);
-            var conflictTgi = new TGI(_entry.TGI.TypeID, _entry.TGI.GroupID, newInstance);
+            var conflictTgi = TgiFactory.Exact(_entry.TGI.TypeID, _entry.TGI.GroupID, newInstance);
             HasConflict = newInstance != _entry.TGI.InstanceID && _document.Service.TgiExists(conflictTgi);
             StatusMessage = HasConflict
                 ? "Another entry already uses this Type+Group+Instance. Tick \"Allow duplicate TGI\" to force it anyway (not recommended)."

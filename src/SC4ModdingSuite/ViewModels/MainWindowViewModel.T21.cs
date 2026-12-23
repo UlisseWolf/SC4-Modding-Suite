@@ -12,7 +12,7 @@ namespace SC4ModdingSuite.ViewModels;
 /// T21 Editor: only active/shown while <see cref="IsT21EditorMode"/> is selected (see
 /// <c>DbpfWorkspaceView.axaml</c>'s "T21 Editor" radio button and the panel bound to
 /// <c>IsT21EditorMode</c>). Edits a T21 Exemplar (Type 0x6534284A, Group
-/// <see cref="T21GroupId"/> - "Network Lots"/"Base Texture" Prop&amp;Flora placement
+/// <see cref="T21Constants.T21GroupId"/> - "Network Lots"/"Base Texture" Prop&amp;Flora placement
 /// exemplars) with a dedicated form instead of the raw Properties list, matching Jondor's
 /// own standalone "T21 Editor" tool (see the bundled "jondor-t21-editor-main" source, in
 /// particular <c>T21EditWindow.java</c> - every field and the on-disk property layout
@@ -46,7 +46,7 @@ public sealed partial class MainWindowViewModel
         set => SetField(ref _t21IidHex, value);
     }
 
-    /// <summary>Jondor's "cancelCheck" - when set, only Type/Name/IID/Version are written and every other T21 property (tile/slope/pattern/zones/wealth/flips/rotations/objects) is dropped.</summary>
+    /// <summary>Jondor's "cancelCheck" - when set, the lot configuration (tile/slope/pattern/zones/wealth/flips/rotations/objects) is removed. Properties the form doesn't know stay.</summary>
     private bool _t21NoLotConfig;
     public bool T21NoLotConfig
     {
@@ -245,23 +245,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        var copy = new T21ObjectRowViewModel
-        {
-            ObjectType = source.ObjectType,
-            Lod = source.Lod,
-            Flag = source.Flag,
-            Rotation = source.Rotation,
-            X = source.X,
-            Y = source.Y,
-            Z = source.Z,
-            XMin = source.XMin,
-            ZMin = source.ZMin,
-            XMax = source.XMax,
-            ZMax = source.ZMax,
-            ObjectKeyHex = source.ObjectKeyHex,
-            IidsText = source.IidsText,
-        };
-
+        var copy = source.Copy();
         var index = T21Objects.IndexOf(source);
         T21Objects.Insert(index + 1, copy);
         SelectedT21Object = copy;
@@ -297,21 +281,17 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void LoadT21EditorForSelectedEntry()
     {
-        T21Objects.Clear();
-        SelectedT21Object = null;
-        T21Status = string.Empty;
-        ResetT21TogglesTo(false);
+        LoadT21Form();
+        _t21LoadedText = T21FormText();
+    }
 
+    private void LoadT21Form()
+    {
+        ResetT21Form();
+        _t21Source = null;
+        _t21Loaded = Array.Empty<DBPFProperty>();
         if (SelectedEntry?.Entry is not DBPFEntryEXMP exemplar)
         {
-            T21Name = "Untitled";
-            T21IidHex = "0x00000000";
-            T21NoLotConfig = false;
-            T21TileIidHex = "0x00000000";
-            T21MinSlopeText = "0";
-            T21MaxSlopeText = "64";
-            T21PatternSizeIs3 = false;
-            T21FlipsSelected = T21Constants.FlipOptions[0];
             return;
         }
 
@@ -320,10 +300,10 @@ public sealed partial class MainWindowViewModel
         // property says.
         T21IidHex = $"0x{exemplar.TGI.InstanceID:X8}";
 
-        byte[]? rawBytes;
+        ParsedExemplar parsed;
         try
         {
-            rawBytes = RawEntryBytes.GetDecompressed(exemplar);
+            parsed = ExemplarBinaryParser.Parse(RawEntryBytes.GetDecompressed(exemplar));
         }
         catch (Exception ex)
         {
@@ -331,128 +311,153 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        var parsed = ExemplarBinaryParser.Parse(rawBytes);
         if (!parsed.IsWellFormed)
         {
-            // Not (yet) a well-formed Exemplar this parser can make sense of - leave the
-            // form at its blank/default state so the person can still fill it in and SAVE
-            // to build a brand-new T21 from scratch, same as Jondor's own initData() does
-            // for any exemplar that isn't already ExemplarType 0x21.
-            T21Name = "Untitled";
-            T21NoLotConfig = false;
-            T21TileIidHex = "0x00000000";
-            T21MinSlopeText = "0";
-            T21MaxSlopeText = "64";
-            T21PatternSizeIs3 = false;
-            T21FlipsSelected = T21Constants.FlipOptions[0];
+            // SAVE refuses too: writing the form would lose what can't be read.
+            T21Status = $"This exemplar can't be read whole, so it can't be edited here: {parsed.Error}";
             return;
         }
 
-        long[]? FindLongs(uint id) => parsed.Properties
-            .FirstOrDefault(p => p.Id == id)?.Values
-            .Select(Convert.ToInt64)
-            .ToArray();
-
-        string? FindString(uint id) => parsed.Properties.FirstOrDefault(p => p.Id == id)?.Values.FirstOrDefault() as string;
-
-        var typeValues = FindLongs(T21Constants.ExemplarTypeProp);
-        if (typeValues is not { Length: > 0 } || typeValues[0] != 0x21)
+        if (T21Numbers(parsed, T21Constants.ExemplarTypeProp).FirstOrDefault() != T21Constants.T21ExemplarType)
         {
-            // Not a well-formed T21 (ExemplarType != 0x21, e.g. a blank/template entry
-            // just inserted into this group by mistake) - same blank-form reset as above.
-            T21Name = "Untitled";
-            T21NoLotConfig = false;
-            T21TileIidHex = "0x00000000";
-            T21MinSlopeText = "0";
-            T21MaxSlopeText = "64";
-            T21PatternSizeIs3 = false;
-            T21FlipsSelected = T21Constants.FlipOptions[0];
+            // E.g. a blank/template entry just inserted into this group by mistake.
             T21Status = "This entry's ExemplarType isn't 0x21 (T21) - showing a blank form; SAVE will turn it into a proper T21.";
             return;
         }
 
-        T21Name = FindString(T21Constants.ExemplarName) ?? "Untitled";
+        _t21Source = parsed;
+        LoadT21Fields(parsed);
+        LoadT21Toggles(parsed);
+        LoadT21Objects(parsed);
+        _t21Loaded = BuildT21Properties(exemplar.TGI.InstanceID);
 
-        // Jondor's own heuristic for "this T21 only cancels/overrides the tile's default
-        // config and carries no lot config of its own": fewer than 13 properties total
-        // (Type/Name/IID/Version + at least one of everything else would be well over 13).
-        T21NoLotConfig = parsed.Properties.Count < 13;
-
-        var tile = FindLongs(T21Constants.TileIid);
-        T21TileIidHex = tile is { Length: > 0 } ? $"0x{(uint)tile[0]:X8}" : "0x00000000";
-
-        var minSlope = parsed.Properties.FirstOrDefault(p => p.Id == T21Constants.MinSlope)?.Values.FirstOrDefault();
-        T21MinSlopeText = minSlope is float f1 ? f1.ToString(CultureInfo.InvariantCulture) : "0";
-
-        var maxSlope = parsed.Properties.FirstOrDefault(p => p.Id == T21Constants.MaxSlope)?.Values.FirstOrDefault();
-        T21MaxSlopeText = maxSlope is float f2 ? f2.ToString(CultureInfo.InvariantCulture) : "64";
-
-        var patternSize = FindLongs(T21Constants.PatternSize);
-        T21PatternSizeIs3 = patternSize is { Length: > 0 } && patternSize[0] == 3;
-
-        var pattern = FindLongs(T21Constants.Pattern);
-        if (pattern is { Length: >= 4 })
-        {
-            for (var group = 0; group < 4; group++)
-            {
-                for (var bit = 0; bit < 4; bit++)
-                {
-                    var index = 4 * group + bit;
-                    T21PatternToggles[index].IsSelected = ((pattern[group] >> bit) & 1) != 0;
-                }
-            }
-        }
-
-        var zones = FindLongs(T21Constants.Zones);
-        if (zones is not null)
-        {
-            foreach (var zone in zones)
-            {
-                if (zone is >= 0 and < 16)
-                {
-                    T21ZoneToggles[(int)zone].IsSelected = true;
-                }
-            }
-        }
-
-        var wealths = FindLongs(T21Constants.Wealths);
-        if (wealths is not null)
-        {
-            foreach (var wealth in wealths)
-            {
-                if (wealth is >= 0 and < 4)
-                {
-                    T21WealthToggles[(int)wealth].IsSelected = true;
-                }
-            }
-        }
-
-        var flips = FindLongs(T21Constants.Flips);
-        var flipsIndex = flips is { Length: > 0 } ? (int)flips[0] : 0;
-        T21FlipsSelected = flipsIndex is >= 0 and < 3 ? T21Constants.FlipOptions[flipsIndex] : T21Constants.FlipOptions[0];
-
-        var rots = FindLongs(T21Constants.Rots);
-        var rotsMask = rots is { Length: > 0 } ? rots[0] : 0;
-        for (var bit = 0; bit < 4; bit++)
-        {
-            T21RotationToggles[bit].IsSelected = ((rotsMask >> bit) & 1) != 0;
-        }
-
-        foreach (var property in parsed.Properties
-                     .Where(p => p.Id >= T21Constants.ObjectsBase)
-                     .OrderBy(p => p.Id))
-        {
-            var values = property.Values.Select(Convert.ToInt64).ToArray();
-            if (values.Length < 12 || (values[0] != 0x1L && values[0] != 0x4L))
-            {
-                continue; // Not actually a lot-object row (Jondor: typeEnum.byCode(...) == null → skip).
-            }
-
-            T21Objects.Add(T21ObjectRowViewModel.FromRawValues(values));
-        }
-
-        T21Status = $"Loaded {T21Objects.Count} lot object(s).";
+        var unknown = UnknownT21Objects().Count();
+        T21Status = $"Loaded {T21Objects.Count} lot object(s)."
+            + (unknown > 0 ? $" {unknown} more can't be shown here; SAVE keeps them." : string.Empty)
+            + MissingT21FieldsNote(parsed);
     }
+
+    /// <summary>
+    /// The form has to show some value for these fields even when the T21 has none. SAVE adds
+    /// one only if it is changed, so the person is told which values are not really there.
+    /// </summary>
+    private string MissingT21FieldsNote(ParsedExemplar parsed)
+    {
+        if (T21NoLotConfig)
+        {
+            return string.Empty;
+        }
+
+        var missing = new[]
+        {
+            (T21Constants.TileIid, "tile IID"), (T21Constants.MinSlope, "min slope"), (T21Constants.MaxSlope, "max slope"),
+            (T21Constants.PatternSize, "pattern size"), (T21Constants.Flips, "flips"),
+        }.Where(field => parsed.Properties.All(p => p.Id != field.Item1)).Select(field => field.Item2).ToList();
+        return missing.Count == 0
+            ? string.Empty
+            : $" Not in this T21, shown with a default that is only saved if you change it: {string.Join(", ", missing)}.";
+    }
+
+    /// <summary>The T21 as it was when the form was filled in; null if the form started blank.</summary>
+    private ParsedExemplar? _t21Source;
+
+    /// <summary>What the form gave right after loading (see <see cref="T21PropertyMerge"/>).</summary>
+    private IReadOnlyList<DBPFProperty> _t21Loaded = Array.Empty<DBPFProperty>();
+
+    /// <summary>The values the loaded T21 has for a property; empty for a new T21.</summary>
+    private long[] LoadedT21Numbers(uint id) => _t21Source is null ? Array.Empty<long>() : T21Numbers(_t21Source, id);
+
+    private void ResetT21Form()
+    {
+        T21Objects.Clear();
+        SelectedT21Object = null;
+        T21Status = string.Empty;
+        ResetT21TogglesTo(false);
+
+        T21Name = "Untitled";
+        T21IidHex = "0x00000000";
+        T21NoLotConfig = false;
+        T21TileIidHex = "0x00000000";
+        T21MinSlopeText = "0";
+        T21MaxSlopeText = "64";
+        T21PatternSizeIs3 = false;
+        T21FlipsSelected = T21Constants.FlipOptions[0];
+    }
+
+    /// <summary>A property's values as whole numbers; empty if the exemplar doesn't have it, or has a text or decimals there.</summary>
+    private static long[] T21Numbers(ParsedExemplar parsed, uint id) =>
+        parsed.Properties.FirstOrDefault(p => p.Id == id) is { } property && !property.Values.Any(v => v is string or float)
+            ? property.Values.Select(Convert.ToInt64).ToArray()
+            : Array.Empty<long>();
+
+    private static object? T21FirstValue(ParsedExemplar parsed, uint id) =>
+        parsed.Properties.FirstOrDefault(p => p.Id == id)?.Values.FirstOrDefault();
+
+    private void LoadT21Fields(ParsedExemplar parsed)
+    {
+        T21Name = T21FirstValue(parsed, T21Constants.ExemplarName) as string ?? "Untitled";
+        T21NoLotConfig = !parsed.Properties.Any(p => T21Constants.IsLotConfig(p.Id));
+        T21TileIidHex = $"0x{(uint)T21Numbers(parsed, T21Constants.TileIid).FirstOrDefault():X8}";
+        T21MinSlopeText = SlopeText(T21Constants.MinSlope, "0");
+        T21MaxSlopeText = SlopeText(T21Constants.MaxSlope, "64");
+        T21PatternSizeIs3 = T21Numbers(parsed, T21Constants.PatternSize).FirstOrDefault() == 3;
+
+        var flips = T21Numbers(parsed, T21Constants.Flips).FirstOrDefault();
+        T21FlipsSelected = T21Constants.FlipOptions[flips >= 0 && flips < T21Constants.FlipOptions.Count ? (int)flips : 0];
+
+        string SlopeText(uint id, string missing) =>
+            T21FirstValue(parsed, id) is float slope ? slope.ToString(CultureInfo.InvariantCulture) : missing;
+    }
+
+    private void LoadT21Toggles(ParsedExemplar parsed)
+    {
+        var pattern = T21Numbers(parsed, T21Constants.Pattern);
+        if (pattern.Length >= 4)
+        {
+            foreach (var toggle in T21PatternToggles)
+            {
+                toggle.IsSelected = ((pattern[toggle.Code / 4] >> (toggle.Code % 4)) & 1) != 0;
+            }
+        }
+
+        SelectT21Codes(T21ZoneToggles, T21Numbers(parsed, T21Constants.Zones));
+        SelectT21Codes(T21WealthToggles, T21Numbers(parsed, T21Constants.Wealths));
+
+        var rotations = T21Numbers(parsed, T21Constants.Rots).FirstOrDefault();
+        foreach (var toggle in T21RotationToggles)
+        {
+            toggle.IsSelected = ((rotations >> toggle.Code) & 1) != 0;
+        }
+    }
+
+    private static void SelectT21Codes(IReadOnlyList<T21ToggleViewModel> toggles, long[] codes)
+    {
+        foreach (var code in codes.Where(c => c >= 0 && c < toggles.Count))
+        {
+            toggles[(int)code].IsSelected = true;
+        }
+    }
+
+    private void LoadT21Objects(ParsedExemplar parsed)
+    {
+        foreach (var property in T21ObjectProperties(parsed).Where(IsKnownT21Object))
+        {
+            T21Objects.Add(T21ObjectRowViewModel.FromRawValues(property.Values.Select(Convert.ToInt64).ToArray()));
+        }
+    }
+
+    private static IEnumerable<ParsedExemplarProperty> T21ObjectProperties(ParsedExemplar parsed) =>
+        parsed.Properties.Where(p => T21Constants.IsObjectId(p.Id)).OrderBy(p => p.Id);
+
+    /// <summary>A Prop or a Flora with all its fields: the only objects the form can show (Jondor's typeEnum).</summary>
+    private static bool IsKnownT21Object(ParsedExemplarProperty property) =>
+        property.DataType == DBPFProperty.PropertyDataType.UINT32
+        && property.Values.Length >= 12
+        && Convert.ToInt64(property.Values[0]) is 0x1L or 0x4L;
+
+    /// <summary>The loaded objects that the form can't show, and SAVE keeps as they are.</summary>
+    private IEnumerable<ParsedExemplarProperty> UnknownT21Objects() =>
+        _t21Source is null ? Array.Empty<ParsedExemplarProperty>() : T21ObjectProperties(_t21Source).Where(p => !IsKnownT21Object(p));
 
     private void ResetT21TogglesTo(bool value)
     {
@@ -462,7 +467,7 @@ public sealed partial class MainWindowViewModel
         foreach (var toggle in T21RotationToggles) toggle.IsSelected = value;
     }
 
-    /// <summary>Applies just an IID change (Group is always kept at <see cref="T21GroupId"/>), without touching any property - for when the person only wants to re-key the entry, mirroring Jondor's own free-standing IID field/editor.</summary>
+    /// <summary>Applies just an IID change (Group is always kept at <see cref="T21Constants.T21GroupId"/>), without touching any property - for when the person only wants to re-key the entry, mirroring Jondor's own free-standing IID field/editor.</summary>
     private void ApplyT21IidOnly()
     {
         if (SelectedEntry is null || SelectedExemplar is null)
@@ -492,7 +497,7 @@ public sealed partial class MainWindowViewModel
         }
 
         var current = SelectedEntry.Entry.TGI;
-        if (current.InstanceID == newInstance && current.GroupID == T21GroupId)
+        if (current.InstanceID == newInstance && current.GroupID == T21Constants.T21GroupId)
         {
             return;
         }
@@ -503,7 +508,7 @@ public sealed partial class MainWindowViewModel
         var newEntry = _service.ChangeEntryTgi(
             oldVm.Entry,
             current.TypeID,
-            T21GroupId,
+            T21Constants.T21GroupId,
             newInstance,
             randomizeGroup: false,
             randomizeInstance: false);
@@ -523,12 +528,9 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// Writes every T21 field back to the selected exemplar (Jondor's own <c>saveData</c>/
-    /// <c>triggerSave</c>), replacing its entire property list from scratch (see
-    /// <see cref="DbpfService.ReplaceAllProperties"/>), then - if the IID field changed -
-    /// re-keys the entry's TGI last, exactly the order Jondor's own code follows
-    /// (<c>ex.clearProperties()</c> + re-add everything, then <c>ex.setTGI(...)</c> right
-    /// after the IID property is added).
+    /// Applies what was changed in the form to the selected exemplar, and keeps everything
+    /// else (see <see cref="T21PropertyMerge"/>). Then, if the IID field changed, re-keys the
+    /// entry's TGI last, the order Jondor's own <c>saveData</c>/<c>triggerSave</c> follow.
     /// </summary>
     private void SaveT21()
     {
@@ -538,101 +540,195 @@ public sealed partial class MainWindowViewModel
         }
 
         uint newInstance;
-        uint tileIid = 0;
-        float minSlope = 0, maxSlope = 64;
-
         try
         {
             newInstance = EntryClipboard.ParseHex(T21IidHex);
-            if (!T21NoLotConfig)
+            var edited = BuildT21Properties(newInstance);
+
+            var current = ExemplarBinaryParser.Parse(RawEntryBytes.GetDecompressed(exemplar));
+            if (!current.IsWellFormed)
             {
-                tileIid = EntryClipboard.ParseHex(T21TileIidHex);
-                minSlope = float.Parse(T21MinSlopeText, CultureInfo.InvariantCulture);
-                maxSlope = float.Parse(T21MaxSlopeText, CultureInfo.InvariantCulture);
+                T21Status = $"Could not save: this entry has data that can't be read and would be lost ({current.Error})";
+                return;
+            }
+
+            var isFormOutdated = _t21Source is null
+                ? T21Numbers(current, T21Constants.ExemplarTypeProp).FirstOrDefault() == T21Constants.T21ExemplarType
+                : !HasSameT21Objects(_t21Source, current);
+            if (isFormOutdated)
+            {
+                T21Status = "Could not save: this T21 was changed in the Properties panel while the form had changes too. Select the entry again to load it.";
+                return;
+            }
+
+            if (T21PropertyMerge.Apply(current.Properties, _t21Loaded, edited) is { } properties)
+            {
+                _service.ReplaceAllProperties(exemplar, properties);
             }
         }
         catch (Exception ex)
         {
-            T21Status = $"Could not save: {ex.Message} (check IID / Tile IID / slopes).";
-            return;
-        }
-
-        var properties = new List<DBPFProperty>
-        {
-            NewLong(T21Constants.ExemplarTypeProp, DBPFProperty.PropertyDataType.UINT32, 0x21L),
-            new DBPFPropertyString(T21Name, DBPF.Encoding.Binary) { ID = T21Constants.ExemplarName },
-            NewLong(T21Constants.ExemplarId, DBPFProperty.PropertyDataType.UINT32, newInstance),
-            NewLong(T21Constants.Version, DBPFProperty.PropertyDataType.UINT8, 2L),
-        };
-
-        if (!T21NoLotConfig)
-        {
-            properties.Add(NewLong(T21Constants.TileIid, DBPFProperty.PropertyDataType.UINT32, tileIid));
-            properties.Add(new DBPFPropertyFloat(new[] { minSlope }, DBPF.Encoding.Binary) { ID = T21Constants.MinSlope });
-            properties.Add(new DBPFPropertyFloat(new[] { maxSlope }, DBPF.Encoding.Binary) { ID = T21Constants.MaxSlope });
-            properties.Add(NewLong(T21Constants.PatternSize, DBPFProperty.PropertyDataType.UINT8, T21PatternSizeIs3 ? 3L : 4L));
-
-            var pattern = new long[4];
-            foreach (var toggle in T21PatternToggles.Where(t => t.IsSelected))
-            {
-                pattern[toggle.Code / 4] |= 1L << (toggle.Code % 4);
-            }
-
-            properties.Add(NewLong(T21Constants.Pattern, DBPFProperty.PropertyDataType.UINT8, pattern));
-
-            var zones = T21ZoneToggles.Where(t => t.IsSelected).Select(t => (long)t.Code).ToArray();
-            if (zones.Length == 0)
-            {
-                zones = new[] { 0L };
-                T21ZoneToggles[0].IsSelected = true;
-            }
-
-            properties.Add(NewLong(T21Constants.Zones, DBPFProperty.PropertyDataType.UINT8, zones));
-
-            var wealths = T21WealthToggles.Where(t => t.IsSelected).Select(t => (long)t.Code).ToArray();
-            if (wealths.Length == 0)
-            {
-                wealths = new[] { 0L };
-                T21WealthToggles[0].IsSelected = true;
-            }
-
-            properties.Add(NewLong(T21Constants.Wealths, DBPFProperty.PropertyDataType.UINT8, wealths));
-
-            var flipsIndex = Math.Max(0, T21Constants.FlipOptions.ToList().IndexOf(T21FlipsSelected));
-            properties.Add(NewLong(T21Constants.Flips, DBPFProperty.PropertyDataType.UINT8, flipsIndex));
-
-            long rotsMask = 0;
-            foreach (var toggle in T21RotationToggles.Where(t => t.IsSelected))
-            {
-                rotsMask |= 1L << toggle.Code;
-            }
-
-            properties.Add(NewLong(T21Constants.Rots, DBPFProperty.PropertyDataType.UINT8, rotsMask));
-
-            var objectId = T21Constants.ObjectsBase;
-            foreach (var row in T21Objects)
-            {
-                properties.Add(NewLong(objectId, DBPFProperty.PropertyDataType.UINT32, row.ToRawValues()));
-                objectId++;
-            }
-        }
-
-        try
-        {
-            _service.ReplaceAllProperties(exemplar, properties);
-        }
-        catch (Exception ex)
-        {
-            T21Status = $"Could not save: {ex.Message}";
+            T21Status = $"Could not save: {ex.Message} (check IID / Tile IID / slopes / lot objects).";
             return;
         }
 
         ApplyT21NewTgiIfNeeded(newInstance);
         RefreshPropertiesAfterEdit();
+        ReloadT21Form();
 
         T21Status = $"Saved ({T21Objects.Count} lot object(s)). Remember to save the file.";
         StatusMessage = $"T21 '{T21Name}' saved (remember to save the file).";
     }
+
+    private static bool HasSameT21Objects(ParsedExemplar a, ParsedExemplar b) =>
+        T21PropertyMerge.AreSame(
+            T21ObjectProperties(a).Select(ExemplarBinaryParser.ToDbpfProperty).ToList(),
+            T21ObjectProperties(b).Select(ExemplarBinaryParser.ToDbpfProperty).ToList());
+
+    /// <summary>
+    /// After an edit in the Properties panel: shows it in the form too, unless the form has
+    /// changes of its own that this would throw away.
+    /// </summary>
+    private void ReloadT21FormIfUnchanged()
+    {
+        if (SelectedEntry is not null && T21FormText() == _t21LoadedText)
+        {
+            ReloadT21Form();
+        }
+    }
+
+    /// <summary>Everything the form shows, as it was right after loading.</summary>
+    private string _t21LoadedText = string.Empty;
+
+    /// <summary>
+    /// Everything the form shows, as one text: what is typed counts as a change even if it
+    /// isn't valid, or if SAVE would not write it.
+    /// </summary>
+    private string T21FormText()
+    {
+        var toggles = T21PatternToggles.Concat(T21ZoneToggles).Concat(T21WealthToggles).Concat(T21RotationToggles)
+            .Select(t => t.IsSelected ? "1" : "0");
+        return string.Join("\n", new[]
+            {
+                T21Name, T21IidHex, T21NoLotConfig.ToString(), T21TileIidHex, T21MinSlopeText, T21MaxSlopeText,
+                T21PatternSizeIs3.ToString(), T21FlipsSelected, string.Concat(toggles),
+            }
+            .Concat(T21Objects.Select(o => o.FieldsText())));
+    }
+
+    /// <summary>The next SAVE must compare the form with what was just written, not with what was there before.</summary>
+    private void ReloadT21Form()
+    {
+        var selected = SelectedT21Object is { } row ? T21Objects.IndexOf(row) : -1;
+        LoadT21EditorForSelectedEntry();
+        SelectedT21Object = selected >= 0 && selected < T21Objects.Count ? T21Objects[selected] : null;
+    }
+
+    /// <summary>The properties that say what the form shows.</summary>
+    private List<DBPFProperty> BuildT21Properties(uint instance)
+    {
+        var properties = new List<DBPFProperty>
+        {
+            NewLong(T21Constants.ExemplarTypeProp, DBPFProperty.PropertyDataType.UINT32, T21Constants.T21ExemplarType),
+            new DBPFPropertyString(T21Name, DBPF.Encoding.Binary) { ID = T21Constants.ExemplarName },
+            NewLong(T21Constants.ExemplarId, DBPFProperty.PropertyDataType.UINT32, instance),
+            NewLong(T21Constants.Version, DBPFProperty.PropertyDataType.UINT8, 2L),
+        };
+
+        if (!T21NoLotConfig)
+        {
+            AddT21LotConfig(properties);
+            AddT21Objects(properties);
+        }
+
+        return properties;
+    }
+
+    /// <summary>Every property that "no lot config" leaves out, except the objects.</summary>
+    private void AddT21LotConfig(List<DBPFProperty> properties)
+    {
+        properties.Add(NewLong(T21Constants.TileIid, DBPFProperty.PropertyDataType.UINT32, EntryClipboard.ParseHex(T21TileIidHex)));
+        properties.Add(NewSlope(T21Constants.MinSlope, T21MinSlopeText));
+        properties.Add(NewSlope(T21Constants.MaxSlope, T21MaxSlopeText));
+        properties.Add(NewLong(T21Constants.PatternSize, DBPFProperty.PropertyDataType.UINT8, T21PatternSizeIs3 ? 3L : 4L));
+
+        var pattern = LoadedT21Numbers(T21Constants.Pattern) is { Length: >= 4 } loaded ? loaded : new long[4];
+        foreach (var toggle in T21PatternToggles)
+        {
+            pattern[toggle.Code / 4] = WithBit(pattern[toggle.Code / 4], toggle.Code % 4, toggle.IsSelected);
+        }
+
+        properties.Add(NewLong(T21Constants.Pattern, DBPFProperty.PropertyDataType.UINT8, pattern));
+
+        AddT21Codes(properties, T21Constants.Zones, T21ZoneToggles);
+        AddT21Codes(properties, T21Constants.Wealths, T21WealthToggles);
+
+        var flipsIndex = Math.Max(0, T21Constants.FlipOptions.ToList().IndexOf(T21FlipsSelected));
+        properties.Add(NewLong(T21Constants.Flips, DBPFProperty.PropertyDataType.UINT8, flipsIndex));
+
+        var rotations = LoadedT21Numbers(T21Constants.Rots).FirstOrDefault();
+        foreach (var toggle in T21RotationToggles)
+        {
+            rotations = WithBit(rotations, toggle.Code, toggle.IsSelected);
+        }
+
+        properties.Add(NewLong(T21Constants.Rots, DBPFProperty.PropertyDataType.UINT8, rotations));
+    }
+
+    /// <summary>
+    /// The lot objects. They keep their IDs while their number is the same. Otherwise all of
+    /// them, those that can't be shown included, are numbered again without gaps, as Jondor's
+    /// editor does: whether the game reads past a missing ID is not known.
+    /// </summary>
+    private void AddT21Objects(List<DBPFProperty> properties)
+    {
+        var loadedIds = _t21Source is null
+            ? new List<uint>()
+            : T21ObjectProperties(_t21Source).Where(IsKnownT21Object).Select(p => p.Id).ToList();
+        var keepIds = T21Objects.Count == loadedIds.Count;
+        var nextId = T21Constants.ObjectsBase;
+
+        for (var i = 0; i < T21Objects.Count; i++)
+        {
+            var id = keepIds ? loadedIds[i] : nextId++;
+            properties.Add(NewLong(id, DBPFProperty.PropertyDataType.UINT32, T21Objects[i].ToRawValues()));
+        }
+
+        foreach (var unknown in UnknownT21Objects())
+        {
+            var property = ExemplarBinaryParser.ToDbpfProperty(unknown);
+            property.ID = keepIds ? unknown.Id : nextId++;
+            properties.Add(property);
+        }
+    }
+
+    /// <summary>
+    /// The selected codes, and those of the loaded T21 that have no toggle. The property can't
+    /// be empty: with none selected it is the first code, or stays as it is if the loaded T21
+    /// has none either.
+    /// </summary>
+    private void AddT21Codes(List<DBPFProperty> properties, uint propertyId, IReadOnlyList<T21ToggleViewModel> toggles)
+    {
+        var codes = toggles.Where(t => t.IsSelected).Select(t => (long)t.Code)
+            .Concat(LoadedT21Numbers(propertyId).Where(code => code < 0 || code >= toggles.Count))
+            .ToArray();
+        if (codes.Length == 0)
+        {
+            if (_t21Source is not null && LoadedT21Numbers(propertyId).Length == 0)
+            {
+                return;
+            }
+
+            codes = new[] { (long)toggles[0].Code };
+        }
+
+        properties.Add(NewLong(propertyId, DBPFProperty.PropertyDataType.UINT8, codes));
+    }
+
+    private static long WithBit(long value, int bit, bool isSet) => isSet ? value | (1L << bit) : value & ~(1L << bit);
+
+    private static DBPFPropertyFloat NewSlope(uint id, string text) =>
+        new(new[] { float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture) }, DBPF.Encoding.Binary) { ID = id };
 
     private static DBPFPropertyLong NewLong(uint id, DBPFProperty.PropertyDataType type, long value) =>
         new(type, new[] { value }, DBPF.Encoding.Binary) { ID = id };

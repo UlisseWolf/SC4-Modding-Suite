@@ -10,11 +10,18 @@ namespace SC4ModdingSuite.Models;
 /// <c>T21EditWindow.java</c> (see the bundled "jondor-t21-editor-main" source), which this
 /// editor is a from-scratch re-implementation of on top of this app's own Avalonia UI and
 /// csDBPF property model instead of Jondor's Swing/jDBPF stack.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows Jondor's source; not checked on real files.
+/// </para>
 /// </summary>
 public static class T21Constants
 {
     /// <summary>ExemplarType (0x21 = "Network Lot Configurations Prop&amp;Flora" for a well-formed T21).</summary>
     public const uint ExemplarTypeProp = 0x00000010;
+
+    /// <summary>The Exemplar Type value of every T21.</summary>
+    public const long T21ExemplarType = 0x21;
 
     /// <summary>ExemplarName (string).</summary>
     public const uint ExemplarName = 0x00000020;
@@ -54,6 +61,18 @@ public static class T21Constants
     /// prop/flora placed on the lot - Jondor's own <c>OBJECTS</c> constant/loop.
     /// </summary>
     public const uint ObjectsBase = 0x88EDC900;
+
+    /// <summary>Last ID of that run (tropod_Properties.xml in NAMTeam/New_Properties.xml: 0x88EDC900 to 0x88EDCDFF).</summary>
+    public const uint ObjectsLast = 0x88EDCDFF;
+
+    public static bool IsObjectId(uint id) => id is >= ObjectsBase and <= ObjectsLast;
+
+    /// <summary>
+    /// Whether a property belongs to the lot configuration. A T21 with none of them only
+    /// cancels the tile's default one ("no lot config" in the editor).
+    /// </summary>
+    public static bool IsLotConfig(uint id) =>
+        IsObjectId(id) || id is TileIid or MinSlope or MaxSlope or PatternSize or Pattern or Zones or Wealths or Flips or Rots;
 
     /// <summary>Zone type codes 0-15, in order - matches Jondor's <c>zonesCheck[0..15]</c> labels exactly.</summary>
     /// <summary>Group ID shared by every T21 Exemplar - "Network Lots"/"Base Texture" Prop&amp;Flora placement exemplars (same value as <c>MainWindowViewModel.T21GroupId</c>, kept as its own public constant here so Model-layer code like <see cref="T21LhdConverter"/> doesn't need a reference to the ViewModel).</summary>

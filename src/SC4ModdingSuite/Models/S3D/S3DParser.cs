@@ -286,72 +286,60 @@ public sealed class S3DModel
         foreach (var prim in primitives)
         {
             var first = (int)prim.First;
-            var count = (int)prim.Count;
-
-            switch (prim.Type)
+            foreach (var (a, b, c, last) in TriangleOffsets(prim.Type, (int)prim.Count))
             {
-                case 0: // triangles
-                    for (var i = 0; i + 2 < count; i += 3)
-                    {
-                        if (first + i + 2 >= indices.Count)
-                        {
-                            break;
-                        }
-
-                        yield return (group, indices[first + i], indices[first + i + 1], indices[first + i + 2]);
-                    }
-
+                // "last" is the furthest index the whole shape needs: a shape cut off by the
+                // end of the list ends the primitive.
+                if (first + last >= indices.Count)
+                {
                     break;
+                }
 
-                case 1: // triangle strip
-                    for (var i = 0; i + 2 < count; i++)
-                    {
-                        if (first + i + 2 >= indices.Count)
-                        {
-                            break;
-                        }
-
-                        yield return i % 2 == 0
-                            ? (group, indices[first + i], indices[first + i + 1], indices[first + i + 2])
-                            : (group, indices[first + i + 1], indices[first + i], indices[first + i + 2]);
-                    }
-
-                    break;
-
-                case 2: // triangle fan
-                    for (var i = 1; i + 1 < count; i++)
-                    {
-                        if (first + i + 1 >= indices.Count)
-                        {
-                            break;
-                        }
-
-                        yield return (group, indices[first], indices[first + i], indices[first + i + 1]);
-                    }
-
-                    break;
-
-                case 6: // quads -> 2 triangles each
-                    for (var i = 0; i + 3 < count; i += 4)
-                    {
-                        if (first + i + 3 >= indices.Count)
-                        {
-                            break;
-                        }
-
-                        var a = indices[first + i];
-                        var b = indices[first + i + 1];
-                        var c = indices[first + i + 2];
-                        var d = indices[first + i + 3];
-                        yield return (group, a, b, c);
-                        yield return (group, a, c, d);
-                    }
-
-                    break;
-
-                // Type 7 (quad strip) is rare in SC4 building models and intentionally
-                // not expanded here, matching the "viewer only" scope requested.
+                yield return (group, indices[first + a], indices[first + b], indices[first + c]);
             }
+        }
+    }
+
+    /// <summary>The triangles a primitive is made of, as positions in its own run of indices.</summary>
+    private static IEnumerable<(int A, int B, int C, int Last)> TriangleOffsets(uint primitiveType, int count)
+    {
+        switch (primitiveType)
+        {
+            case 0: // triangles
+                for (var i = 0; i + 2 < count; i += 3)
+                {
+                    yield return (i, i + 1, i + 2, i + 2);
+                }
+
+                break;
+
+            case 1: // triangle strip: every other triangle is wound the other way
+                for (var i = 0; i + 2 < count; i++)
+                {
+                    yield return i % 2 == 0 ? (i, i + 1, i + 2, i + 2) : (i + 1, i, i + 2, i + 2);
+                }
+
+                break;
+
+            case 2: // triangle fan
+                for (var i = 1; i + 1 < count; i++)
+                {
+                    yield return (0, i, i + 1, i + 1);
+                }
+
+                break;
+
+            case 6: // quads -> 2 triangles each
+                for (var i = 0; i + 3 < count; i += 4)
+                {
+                    yield return (i, i + 1, i + 2, i + 3);
+                    yield return (i, i + 2, i + 3, i + 3);
+                }
+
+                break;
+
+            // Type 7 (quad strip) is rare in SC4 building models and intentionally
+            // not expanded here, matching the "viewer only" scope requested.
         }
     }
 }
@@ -366,6 +354,10 @@ public sealed class S3DModel
 /// Every chunk is now decoded (not just HEAD/VERT/INDX/PRIM) so a model can be re-encoded
 /// via <see cref="S3DWriter"/> without losing materials/animation/props/registration
 /// points - needed for real editing (merge, save) rather than a read-only viewer.
+/// </para>
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
 /// </para>
 /// </summary>
 public static class S3DParser
@@ -388,78 +380,72 @@ public static class S3DParser
             return null;
         }
 
-        // Faithful port of Ilive Reader's DecodeS3D(): a single linear scan overwriting
-        // each chunk's start offset every time its tag is (re-)found, so the LAST
-        // occurrence of each tag wins - exactly like the original.
-        int iVert = 0, iIndx = 0, iPrim = 0, iMats = 0, iAnim = 0, iProp = 0, iRegp = 0;
-        for (var i = 8; i <= data.Length - 4; i++)
-        {
-            if (Matches(data, i, "VERT")) iVert = i;
-            else if (Matches(data, i, "INDX")) iIndx = i;
-            else if (Matches(data, i, "PRIM")) iPrim = i;
-            else if (Matches(data, i, "MATS")) iMats = i;
-            else if (Matches(data, i, "ANIM")) iAnim = i;
-            else if (Matches(data, i, "PROP")) iProp = i;
-            else if (Matches(data, i, "REGP")) iRegp = i;
-        }
-
-        const int iHead = 8;
+        var starts = FindChunks(data);
+        var vert = starts[Array.IndexOf(ChunkOrder, "VERT")];
+        var indx = starts[Array.IndexOf(ChunkOrder, "INDX")];
+        var prim = starts[Array.IndexOf(ChunkOrder, "PRIM")];
 
         ushort major = 0, minor = 0;
-        if (iVert > 0 && iHead + CommonHeadSize + 4 <= data.Length)
+        if (vert > 0 && HeadStart + CommonHeadSize + 4 <= data.Length)
         {
-            major = BitConverter.ToUInt16(data, iHead + CommonHeadSize);
-            minor = BitConverter.ToUInt16(data, iHead + CommonHeadSize + 2);
+            major = LittleEndian.ToUInt16(data, HeadStart + CommonHeadSize);
+            minor = LittleEndian.ToUInt16(data, HeadStart + CommonHeadSize + 2);
         }
 
         var model = new S3DModel { MajorRevision = major, MinorRevision = minor };
 
-        // Each chunk's end is the next chunk's start (whichever comes next and is actually
-        // present), or the end of the file for the very last chunk present - same cascading
-        // "iX && iY" checks as DecodeS3D, just expressed as explicit end offsets.
-        int VertEnd() => iIndx > iVert ? iIndx : (iPrim > iVert ? iPrim : (iMats > iVert ? iMats : (iAnim > iVert ? iAnim : (iProp > iVert ? iProp : (iRegp > iVert ? iRegp : data.Length)))));
-        int IndxEnd() => iPrim > iIndx ? iPrim : (iMats > iIndx ? iMats : (iAnim > iIndx ? iAnim : (iProp > iIndx ? iProp : (iRegp > iIndx ? iRegp : data.Length))));
-        int PrimEnd() => iMats > iPrim ? iMats : (iAnim > iPrim ? iAnim : (iProp > iPrim ? iProp : (iRegp > iPrim ? iRegp : data.Length)));
-        int MatsEnd() => iAnim > iMats ? iAnim : (iProp > iMats ? iProp : (iRegp > iMats ? iRegp : data.Length));
-        int AnimEnd() => iProp > iAnim ? iProp : (iRegp > iAnim ? iRegp : data.Length);
-        int PropEnd() => iRegp > iProp ? iRegp : data.Length;
-
-        if (iVert > 0 && iIndx > iVert)
+        for (var i = 0; i < ChunkOrder.Length; i++)
         {
-            ParseVert(data, iVert, VertEnd(), major, minor, model.VertexBlocks);
-        }
+            var start = starts[i];
+            if (start == 0)
+            {
+                continue;
+            }
 
-        if (iIndx > 0 && iPrim > iIndx)
-        {
-            ParseIndx(data, iIndx, IndxEnd(), model.IndexBlocks);
-        }
+            // A chunk ends where the next one in the canonical order starts, if it comes after
+            // this one, or at the end of the file - same cascading checks as DecodeS3D.
+            var next = Array.FindIndex(starts, i + 1, s => s > start);
+            var end = next < 0 ? data.Length : starts[next];
 
-        if (iPrim > 0)
-        {
-            ParsePrim(data, iPrim, iMats > iPrim ? iMats : PrimEnd(), model.PrimBlocks);
-        }
-
-        if (iMats > 0)
-        {
-            ParseMats(data, iMats, iAnim > iMats ? iAnim : MatsEnd(), model.Materials);
-        }
-
-        if (iAnim > 0)
-        {
-            ParseAnim(data, iAnim, iProp > iAnim ? iProp : AnimEnd(), model.Animation);
-        }
-
-        if (iProp > 0)
-        {
-            ParseProp(data, iProp, iRegp > iProp ? iRegp : PropEnd(), model.Props);
-        }
-
-        if (iRegp > 0)
-        {
-            ParseRegp(data, iRegp, data.Length, model.RegPoints);
+            switch (ChunkOrder[i])
+            {
+                case "VERT" when indx > vert: ParseVert(data, start, end, major, minor, model.VertexBlocks); break;
+                case "INDX" when prim > indx: ParseIndx(data, start, end, model.IndexBlocks); break;
+                case "PRIM": ParsePrim(data, start, end, model.PrimBlocks); break;
+                case "MATS": ParseMats(data, start, end, model.Materials); break;
+                case "ANIM": ParseAnim(data, start, end, model.Animation); break;
+                case "PROP": ParseProp(data, start, end, model.Props); break;
+                case "REGP": ParseRegp(data, start, end, model.RegPoints); break;
+            }
         }
 
         return model;
+    }
+
+    /// <summary>The first chunk, HEAD, always starts here.</summary>
+    private const int HeadStart = 8;
+
+    /// <summary>The chunks after HEAD, in the order a well-formed file has them.</summary>
+    private static readonly string[] ChunkOrder = { "VERT", "INDX", "PRIM", "MATS", "ANIM", "PROP", "REGP" };
+
+    /// <summary>
+    /// Where each chunk of <see cref="ChunkOrder"/> starts, 0 if missing. Faithful port of
+    /// Ilive Reader's DecodeS3D(): a single linear scan overwriting each chunk's start every
+    /// time its tag is (re-)found, so the LAST occurrence of each tag wins.
+    /// </summary>
+    private static int[] FindChunks(byte[] data)
+    {
+        var starts = new int[ChunkOrder.Length];
+        for (var position = HeadStart; position <= data.Length - 4; position++)
+        {
+            var chunk = Array.FindIndex(ChunkOrder, tag => Matches(data, position, tag));
+            if (chunk >= 0)
+            {
+                starts[chunk] = position;
+            }
+        }
+
+        return starts;
     }
 
     /// <summary>
@@ -544,81 +530,75 @@ public static class S3DParser
             return;
         }
 
-        var blockCount = BitConverter.ToUInt32(data, index);
+        var blockCount = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < blockCount && index + 8 <= chunkEnd; b++)
         {
             var block = new S3DVertexBlock();
 
-            var flag = BitConverter.ToUInt16(data, index);
-            var vertexCount = BitConverter.ToUInt16(data, index + 2);
-            uint format;
-
-            if (major >= 1 && minor >= 4)
-            {
-                format = BitConverter.ToUInt32(data, index + 4);
-            }
-            else
-            {
-                var type = BitConverter.ToUInt16(data, index + 4);
-                format = type switch
-                {
-                    1 => FormatC4Ub,
-                    2 => FormatT2F,
-                    3 => Format2T2F,
-                    10 => FormatC4UbT2F,
-                    11 => FormatC4Ub2T2F,
-                    _ => FormatT2F,
-                };
-            }
+            var flag = LittleEndian.ToUInt16(data, index);
+            var vertexCount = LittleEndian.ToUInt16(data, index + 2);
+            var format = major >= 1 && minor >= 4
+                ? LittleEndian.ToUInt32(data, index + 4)
+                : OldVertexFormat(LittleEndian.ToUInt16(data, index + 4));
 
             block.Flag = flag;
             block.Format = format;
             index += 8;
 
-            for (var v = 0; v < vertexCount && index + 12 <= chunkEnd; v++)
+            ReadVertices(data, ref index, chunkEnd, vertexCount, block);
+            output.Add(block);
+        }
+    }
+
+    /// <summary>The format code for the small numbers used before version 1.4.</summary>
+    private static uint OldVertexFormat(ushort type) => type switch
+    {
+        1 => FormatC4Ub,
+        2 => FormatT2F,
+        3 => Format2T2F,
+        10 => FormatC4UbT2F,
+        11 => FormatC4Ub2T2F,
+        _ => FormatT2F,
+    };
+
+    /// <summary>
+    /// Position, then color, UV0 and UV1 if the format has them. The color is four separate
+    /// BYTES, matching Ilive Reader's own _s3dvert::Decode ("vertex.b =
+    /// *(BYTE*)(buffer+iIndex+12)" etc.). Its _s3dvert_vertex::Encode writes b/g/r/a as 16-bit
+    /// words (8 bytes) instead, which doesn't match its own Decode - real SC4 files match the
+    /// 4-byte layout, which is what's implemented here.
+    /// </summary>
+    private static void ReadVertices(byte[] data, ref int index, int chunkEnd, int vertexCount, S3DVertexBlock block)
+    {
+        var hasColor = block.Format is FormatC4Ub or FormatC4UbT2F or FormatC4Ub2T2F;
+        var hasUv0 = block.Format is FormatT2F or Format2T2F or FormatC4UbT2F or FormatC4Ub2T2F;
+        var hasUv1 = block.Format is Format2T2F or FormatC4Ub2T2F;
+
+        for (var v = 0; v < vertexCount && index + 12 <= chunkEnd; v++)
+        {
+            block.Positions.Add(new Vector3(
+                LittleEndian.ToSingle(data, index), LittleEndian.ToSingle(data, index + 4), LittleEndian.ToSingle(data, index + 8)));
+            index += 12;
+
+            if (hasColor && index + 4 <= chunkEnd)
             {
-                var x = BitConverter.ToSingle(data, index);
-                var y = BitConverter.ToSingle(data, index + 4);
-                var z = BitConverter.ToSingle(data, index + 8);
-                block.Positions.Add(new Vector3(x, y, z));
-                index += 12;
-
-                // Color (four separate BYTES, one per channel - matching Ilive Reader's own
-                // _s3dvert::Decode: "vertex.b = *(BYTE*)(buffer+iIndex+12)" etc., 4 bytes
-                // total) comes first when the format includes one, then UV0, then UV1.
-                // Ilive Reader's own _s3dvert_vertex::Encode writes b/g/r/a as 16-bit words
-                // (8 bytes total) instead, which doesn't match its own Decode - real SC4
-                // files match Decode's 4-byte layout, which is what's implemented here.
-                var hasColor = format is FormatC4Ub or FormatC4UbT2F or FormatC4Ub2T2F;
-                var hasUv0 = format is FormatT2F or Format2T2F or FormatC4UbT2F or FormatC4Ub2T2F;
-                var hasUv1 = format is Format2T2F or FormatC4Ub2T2F;
-
-                if (hasColor && index + 4 <= chunkEnd)
-                {
-                    block.Colors.Add((data[index], data[index + 1], data[index + 2], data[index + 3]));
-                    index += 4;
-                }
-
-                if (hasUv0 && index + 8 <= chunkEnd)
-                {
-                    var u0 = BitConverter.ToSingle(data, index);
-                    var v0 = BitConverter.ToSingle(data, index + 4);
-                    block.Uvs.Add(new Vector2(u0, v0));
-                    index += 8;
-                }
-
-                if (hasUv1 && index + 8 <= chunkEnd)
-                {
-                    var u1 = BitConverter.ToSingle(data, index);
-                    var v1 = BitConverter.ToSingle(data, index + 4);
-                    block.Uv1s.Add(new Vector2(u1, v1));
-                    index += 8;
-                }
+                block.Colors.Add((data[index], data[index + 1], data[index + 2], data[index + 3]));
+                index += 4;
             }
 
-            output.Add(block);
+            if (hasUv0 && index + 8 <= chunkEnd)
+            {
+                block.Uvs.Add(new Vector2(LittleEndian.ToSingle(data, index), LittleEndian.ToSingle(data, index + 4)));
+                index += 8;
+            }
+
+            if (hasUv1 && index + 8 <= chunkEnd)
+            {
+                block.Uv1s.Add(new Vector2(LittleEndian.ToSingle(data, index), LittleEndian.ToSingle(data, index + 4)));
+                index += 8;
+            }
         }
     }
 
@@ -630,23 +610,23 @@ public static class S3DParser
             return;
         }
 
-        var blockCount = BitConverter.ToUInt32(data, index);
+        var blockCount = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < blockCount && index + 6 <= chunkEnd; b++)
         {
             var block = new S3DIndexBlock
             {
-                Flag = BitConverter.ToUInt16(data, index),
-                Stride = BitConverter.ToUInt16(data, index + 2),
+                Flag = LittleEndian.ToUInt16(data, index),
+                Stride = LittleEndian.ToUInt16(data, index + 2),
             };
 
-            var indexCount = BitConverter.ToUInt16(data, index + 4);
+            var indexCount = LittleEndian.ToUInt16(data, index + 4);
             index += 6;
 
             for (var i = 0; i < indexCount && index + 2 <= chunkEnd; i++)
             {
-                block.Indices.Add(BitConverter.ToUInt16(data, index));
+                block.Indices.Add(LittleEndian.ToUInt16(data, index));
                 index += 2;
             }
 
@@ -662,23 +642,23 @@ public static class S3DParser
             return;
         }
 
-        var blockCount = BitConverter.ToUInt32(data, index);
+        var blockCount = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < blockCount && index + 2 <= chunkEnd; b++)
         {
             var block = new S3DPrimBlock();
 
-            var primCount = BitConverter.ToUInt16(data, index);
+            var primCount = LittleEndian.ToUInt16(data, index);
             index += 2;
 
             for (var p = 0; p < primCount && index + 12 <= chunkEnd; p++)
             {
                 block.Primitives.Add(new S3DPrimitive
                 {
-                    Type = BitConverter.ToUInt32(data, index),
-                    First = BitConverter.ToUInt32(data, index + 4),
-                    Count = BitConverter.ToUInt32(data, index + 8),
+                    Type = LittleEndian.ToUInt32(data, index),
+                    First = LittleEndian.ToUInt32(data, index + 4),
+                    Count = LittleEndian.ToUInt32(data, index + 8),
                 });
                 index += 12;
             }
@@ -695,20 +675,20 @@ public static class S3DParser
             return;
         }
 
-        var materialCount = BitConverter.ToUInt32(data, index);
+        var materialCount = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint m = 0; m < materialCount && index + 16 <= chunkEnd; m++)
         {
             var mat = new S3DMaterial
             {
-                Flag = BitConverter.ToUInt32(data, index),
+                Flag = LittleEndian.ToUInt32(data, index),
                 AlphaFunc = data[index + 4],
                 DepthFunc = data[index + 5],
                 SrcBlendFactor = data[index + 6],
                 DstBlendFactor = data[index + 7],
-                AlphaThreshold = BitConverter.ToUInt16(data, index + 8),
-                MaterialClass = BitConverter.ToUInt32(data, index + 10),
+                AlphaThreshold = LittleEndian.ToUInt16(data, index + 8),
+                MaterialClass = LittleEndian.ToUInt32(data, index + 10),
                 Reserved = data[index + 14],
             };
             var textureCount = data[index + 15];
@@ -716,13 +696,13 @@ public static class S3DParser
 
             for (var t = 0; t < textureCount && index + 13 <= chunkEnd; t++)
             {
-                var textureId = BitConverter.ToUInt32(data, index);
+                var textureId = LittleEndian.ToUInt32(data, index);
                 var wrapS = data[index + 4];
                 var wrapT = data[index + 5];
                 var magFilter = data[index + 6];
                 var minFilter = data[index + 7];
-                var animRate = BitConverter.ToUInt16(data, index + 8);
-                var animMode = BitConverter.ToUInt16(data, index + 10);
+                var animRate = LittleEndian.ToUInt16(data, index + 8);
+                var animMode = LittleEndian.ToUInt16(data, index + 10);
                 var nameLen = data[index + 12];
                 var nameEnd = Math.Min(index + 13 + nameLen, chunkEnd);
                 var name = nameEnd > index + 13 ? Encoding.ASCII.GetString(data, index + 13, nameEnd - (index + 13)).TrimEnd('\0') : string.Empty;
@@ -753,12 +733,12 @@ public static class S3DParser
             return;
         }
 
-        output.FrameCount = BitConverter.ToUInt16(data, headerStart);
-        output.FrameRate = BitConverter.ToUInt16(data, headerStart + 2);
-        output.AnimMode = BitConverter.ToUInt16(data, headerStart + 4);
-        output.Flag = BitConverter.ToUInt32(data, headerStart + 6);
-        output.Displacement = BitConverter.ToSingle(data, headerStart + 10);
-        var meshCount = BitConverter.ToUInt16(data, headerStart + 14);
+        output.FrameCount = LittleEndian.ToUInt16(data, headerStart);
+        output.FrameRate = LittleEndian.ToUInt16(data, headerStart + 2);
+        output.AnimMode = LittleEndian.ToUInt16(data, headerStart + 4);
+        output.Flag = LittleEndian.ToUInt32(data, headerStart + 6);
+        output.Displacement = LittleEndian.ToSingle(data, headerStart + 10);
+        var meshCount = LittleEndian.ToUInt16(data, headerStart + 14);
 
         var index = headerStart + 16;
         for (var m = 0; m < meshCount && index + 2 <= chunkEnd; m++)
@@ -775,10 +755,10 @@ public static class S3DParser
             {
                 mesh.Frames.Add(new S3DAnimFrame
                 {
-                    VertBlock = BitConverter.ToUInt16(data, index),
-                    IndexBlock = BitConverter.ToUInt16(data, index + 2),
-                    PrimBlock = BitConverter.ToUInt16(data, index + 4),
-                    MaterialBlock = BitConverter.ToUInt16(data, index + 6),
+                    VertBlock = LittleEndian.ToUInt16(data, index),
+                    IndexBlock = LittleEndian.ToUInt16(data, index + 2),
+                    PrimBlock = LittleEndian.ToUInt16(data, index + 4),
+                    MaterialBlock = LittleEndian.ToUInt16(data, index + 6),
                 });
                 index += 8;
             }
@@ -795,13 +775,13 @@ public static class S3DParser
             return;
         }
 
-        var count = BitConverter.ToUInt32(data, index);
+        var count = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < count && index + 6 <= chunkEnd; b++)
         {
-            var meshIndex = BitConverter.ToUInt16(data, index);
-            var frameNumber = BitConverter.ToUInt16(data, index + 2);
+            var meshIndex = LittleEndian.ToUInt16(data, index);
+            var frameNumber = LittleEndian.ToUInt16(data, index + 2);
             var keyLen = data[index + 4];
             var keyEnd = Math.Min(index + 5 + keyLen, chunkEnd);
             var keyName = keyEnd > index + 5 ? Encoding.ASCII.GetString(data, index + 5, keyEnd - (index + 5)).TrimEnd('\0') : string.Empty;
@@ -836,7 +816,7 @@ public static class S3DParser
             return;
         }
 
-        var count = BitConverter.ToUInt32(data, index);
+        var count = LittleEndian.ToUInt32(data, index);
         index += 4;
 
         for (uint b = 0; b < count && index + 3 <= chunkEnd; b++)
@@ -844,7 +824,7 @@ public static class S3DParser
             var nameLen = data[index];
             var nameEnd = Math.Min(index + 1 + nameLen, chunkEnd);
             var name = nameEnd > index + 1 ? Encoding.ASCII.GetString(data, index + 1, nameEnd - (index + 1)).TrimEnd('\0') : string.Empty;
-            var transformCount = BitConverter.ToUInt16(data, index + 1 + nameLen);
+            var transformCount = LittleEndian.ToUInt16(data, index + 1 + nameLen);
             index += 3 + nameLen;
 
             var block = new S3DRegPointBlock { Name = name };
@@ -854,15 +834,15 @@ public static class S3DParser
                 block.Transforms.Add(new S3DRegPointTransform
                 {
                     Translation = new Vector3(
-                        BitConverter.ToSingle(data, index),
-                        BitConverter.ToSingle(data, index + 4),
-                        BitConverter.ToSingle(data, index + 8)),
+                        LittleEndian.ToSingle(data, index),
+                        LittleEndian.ToSingle(data, index + 4),
+                        LittleEndian.ToSingle(data, index + 8)),
                     Orientation = new[]
                     {
-                        BitConverter.ToSingle(data, index + 12),
-                        BitConverter.ToSingle(data, index + 16),
-                        BitConverter.ToSingle(data, index + 20),
-                        BitConverter.ToSingle(data, index + 24),
+                        LittleEndian.ToSingle(data, index + 12),
+                        LittleEndian.ToSingle(data, index + 16),
+                        LittleEndian.ToSingle(data, index + 20),
+                        LittleEndian.ToSingle(data, index + 24),
                     },
                 });
                 index += 28;

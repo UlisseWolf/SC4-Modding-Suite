@@ -44,12 +44,22 @@ namespace SC4ModdingSuite.Models;
 /// <see cref="DbpfService.SetEntryCompression"/>) is written out correctly without any
 /// further action needed from the caller.
 /// </para>
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; the tests check packages they
+/// build themselves, not real files.
+/// </para>
 /// </summary>
 public static class DbpfWriter
 {
-    private const int HeaderSize = 96;
-    private const int IndexEntrySize = 20;
+    internal const int HeaderSize = 96;
+    internal const int IndexEntrySize = 20;
     private const int DirectoryRecordSize = 16;
+
+    // Where the header says how to find the index table (index version 7.0).
+    internal const int IndexCountOffset = 36;
+    internal const int IndexPositionOffset = 40;
+    internal const int IndexSizeOffset = 44;
 
     private const uint DirTypeId = 0xE86B1EEF;
     private const uint DirGroupId = 0xE86B1EEF;
@@ -73,97 +83,82 @@ public static class DbpfWriter
     /// </summary>
     public static void WritePackage(IEnumerable<DBPFEntry> sourceEntries, string path)
     {
+        ProtectedFileNames.ThrowIfReplacing(path);
+
         // Any pre-existing Directory entry is always discarded and rebuilt fresh below,
         // exactly like Ilive Reader does on every save (RebuildDirectory/GenerateDirectory).
         var entries = sourceEntries.Where(e => !IsDirectoryEntry(e)).ToList();
 
-        // Make sure every entry actually has its raw bytes ready to write.
-        foreach (var entry in entries)
+        var subfiles = entries.Select(e => new Subfile(e.TGI, PayloadOf(e))).ToList();
+        if (BuildDirectoryBytes(entries.Where(StoredAsCompressed).ToList()) is { } directory)
         {
-            if (entry.ByteData is null || entry.ByteData.Length == 0)
-            {
-                entry.Decode();
-                entry.Encode(entry.IsCompressed);
-            }
+            subfiles.Add(new Subfile(DirectoryTgi, directory));
+        }
+
+        var tempPath = path + ".tmp";
+        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write))
+        {
+            WriteSubfiles(stream, subfiles);
+        }
+
+        File.Move(tempPath, path, overwrite: true);
+    }
+
+    /// <summary>One subfile exactly as it goes to disk.</summary>
+    private sealed record Subfile(TGI Tgi, byte[] Payload);
+
+    private static byte[] PayloadOf(DBPFEntry entry)
+    {
+        // An entry built in memory has no bytes until it is encoded. One that is empty in the
+        // file it came from has zero bytes, not null, and stays empty.
+        if (entry.ByteData is null)
+        {
+            entry.Decode();
+            entry.Encode(entry.IsCompressed);
         }
 
         // SC4Radio-Station plays pack audio straight from the file, so those entries are
         // always written uncompressed (MP3 does not shrink with QFS anyway).
-        var payloads = entries.Select(e => StoredAsCompressed(e) || !e.IsCompressed
-            ? e.ByteData ?? Array.Empty<byte>()
-            : QFS.Decompress(e.ByteData ?? Array.Empty<byte>()) ?? Array.Empty<byte>()).ToList();
+        var bytes = entry.ByteData ?? Array.Empty<byte>();
+        return StoredAsCompressed(entry) || !entry.IsCompressed
+            ? bytes
+            : QFS.Decompress(bytes) ?? Array.Empty<byte>();
+    }
 
-        var directoryBytes = BuildDirectoryBytes(entries.Where(StoredAsCompressed).ToList());
-
-        // Entry offsets are simply cumulative sizes starting right after the header -
-        // same as Ilive Reader's ReIndex().
-        var offsets = new uint[entries.Count];
-        uint runningOffset = HeaderSize;
-        for (int i = 0; i < entries.Count; i++)
+    /// <summary>
+    /// Header, then every payload one after the other, then the index table. Offsets are
+    /// simply cumulative sizes starting right after the header - same as Ilive Reader's
+    /// <c>ReIndex()</c>.
+    /// </summary>
+    private static void WriteSubfiles(FileStream stream, List<Subfile> subfiles)
+    {
+        var indexPosition = HeaderSize + subfiles.Sum(s => (long)s.Payload.Length);
+        if (indexPosition > uint.MaxValue)
         {
-            offsets[i] = runningOffset;
-            runningOffset += (uint)payloads[i].Length;
+            throw new InvalidOperationException("The package is too large: a DBPF file can't be larger than 4 GB.");
         }
 
-        uint directoryOffset = 0;
-        if (directoryBytes is not null)
+        WriteHeader(stream, subfiles.Count, (uint)indexPosition, (uint)(subfiles.Count * IndexEntrySize));
+        foreach (var subfile in subfiles)
         {
-            directoryOffset = runningOffset;
-            runningOffset += (uint)directoryBytes.Length;
+            stream.Write(subfile.Payload);
         }
 
-        uint indexPosition = runningOffset;
-        int indexEntryCount = entries.Count + (directoryBytes is not null ? 1 : 0);
-        uint indexLength = (uint)(indexEntryCount * IndexEntrySize);
-
-        var tempPath = path + ".tmp";
-
-        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write))
+        Span<byte> record = stackalloc byte[IndexEntrySize];
+        uint offset = HeaderSize;
+        foreach (var subfile in subfiles)
         {
-            WriteHeader(stream, indexEntryCount, indexPosition, indexLength);
-
-            foreach (var bytes in payloads)
-            {
-                stream.Write(bytes, 0, bytes.Length);
-            }
-
-            if (directoryBytes is not null)
-            {
-                stream.Write(directoryBytes, 0, directoryBytes.Length);
-            }
-
-            Span<byte> indexRecord = stackalloc byte[IndexEntrySize];
-
-            for (int i = 0; i < entries.Count; i++)
-            {
-                var size = (uint)payloads[i].Length;
-                WriteIndexRecord(stream, indexRecord, entries[i].TGI, offsets[i], size);
-            }
-
-            if (directoryBytes is not null)
-            {
-                var dirTgi = new TGI(DirTypeId, DirGroupId, DirInstanceId);
-                WriteIndexRecord(stream, indexRecord, dirTgi, directoryOffset, (uint)directoryBytes.Length);
-            }
+            var size = (uint)subfile.Payload.Length;
+            WriteIndexRecord(stream, record, subfile.Tgi, offset, size);
+            offset += size;
         }
-
-        if (File.Exists(path))
-        {
-            File.Delete(path);
-        }
-
-        File.Move(tempPath, path);
     }
 
     /// <summary>True if the entry goes to disk compressed: everything compressed except SC4Radio pack audio.</summary>
     private static bool StoredAsCompressed(DBPFEntry entry) =>
         entry.IsCompressed && !RadioStationPack.IsAudioType(entry.TGI.TypeID);
 
-    private static bool IsDirectoryEntry(DBPFEntry entry)
-    {
-        var tgi = entry.TGI;
-        return tgi.TypeID == DirTypeId && tgi.GroupID == DirGroupId && tgi.InstanceID == DirInstanceId;
-    }
+    private static bool IsDirectoryEntry(DBPFEntry entry) => entry.TGI.IsExactly(DirectoryTgi);
 
     /// <summary>
     /// Builds the raw bytes of the Directory subfile (16 bytes per compressed entry:
@@ -218,9 +213,9 @@ public static class DbpfWriter
         BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(28, 4), now); // DateModified
 
         BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(32, 4), 7); // IndexMajorVersion
-        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(36, 4), (uint)indexEntryCount);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(40, 4), indexPosition);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(44, 4), indexLength);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(IndexCountOffset, 4), (uint)indexEntryCount);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(IndexPositionOffset, 4), indexPosition);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(IndexSizeOffset, 4), indexLength);
 
         // Hole record: always empty for a freshly written package.
         BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(48, 4), 0);

@@ -141,7 +141,7 @@ public sealed class DatCompareDialogViewModel : ViewModelBase
         && entry.TGI.InstanceID == DbpfWriter.DirectoryTgi.InstanceID;
 
     private static bool SameTgi(DBPFEntry a, DBPFEntry b) =>
-        a.TGI.TypeID == b.TGI.TypeID && a.TGI.GroupID == b.TGI.GroupID && a.TGI.InstanceID == b.TGI.InstanceID;
+        a.TGI.IsExactly(b.TGI);
 
     /// <summary>Same three-way result as Ilive Reader's DlgCompare::OnSearch (identical / size differs / content differs).</summary>
     private static DatCompareResult CompareBytes(DBPFEntry a, DBPFEntry b)

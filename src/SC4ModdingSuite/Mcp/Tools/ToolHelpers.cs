@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using csDBPF;
+using SC4ModdingSuite.Models;
 
 namespace SC4ModdingSuite.Mcp.Tools;
 
@@ -23,7 +24,7 @@ internal static class ToolHelpers
                 throw new ArgumentException($"\"tgi\" must be \"TTTTTTTT-GGGGGGGG-IIIIIIII\", got: {tgiText}");
             }
 
-            return new TGI(ParseHex(parts[0], "type"), ParseHex(parts[1], "group"), ParseHex(parts[2], "instance"));
+            return TgiFactory.Exact(ParseHex(parts[0], "type"), ParseHex(parts[1], "group"), ParseHex(parts[2], "instance"));
         }
 
         var typeText = args?["type"]?.GetValue<string>();
@@ -34,7 +35,7 @@ internal static class ToolHelpers
             throw new ArgumentException("Provide either \"tgi\" (\"TTTTTTTT-GGGGGGGG-IIIIIIII\") or all three of \"type\"/\"group\"/\"instance\".");
         }
 
-        return new TGI(ParseHex(typeText, "type"), ParseHex(groupText, "group"), ParseHex(instanceText, "instance"));
+        return TgiFactory.Exact(ParseHex(typeText, "type"), ParseHex(groupText, "group"), ParseHex(instanceText, "instance"));
     }
 
     public static uint ParseHex(string text, string fieldName)

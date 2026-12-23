@@ -26,6 +26,11 @@ namespace SC4ModdingSuite.Models;
 ///
 /// The song list gives every audio entry its file name; the DLL uses the name for the
 /// game's playlist, so an audio entry missing from the list plays as "Song N".
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the DLL's own layout; not checked here on packs made by
+/// other tools.
+/// </para>
 /// </summary>
 public static class RadioStationPack
 {
@@ -140,73 +145,93 @@ public static class RadioStationPack
     public sealed record Mp3Info(string? Title, string? Artist, string? Album, string? Track,
         int BitrateKbps, int SampleRate, bool Vbr, TimeSpan? Duration);
 
+    /// <summary>What an ID3 tag says; null for what it doesn't.</summary>
+    private sealed record Id3Tags(string? Title = null, string? Artist = null, string? Album = null, string? Track = null);
+
     public static Mp3Info ReadMp3Info(byte[] data)
     {
-        string? title = null, artist = null, album = null, track = null;
-        var audioStart = 0;
-
-        // ID3v2 at the start: "ID3", version, revision, flags, 4-byte synchsafe size.
-        if (data.Length >= 10 && data[0] == 'I' && data[1] == 'D' && data[2] == '3')
-        {
-            var version = data[3];
-            var flags = data[5];
-            var tagSize = Synchsafe(data, 6);
-            audioStart = Math.Min(data.Length, 10 + tagSize + ((flags & 0x10) != 0 ? 10 : 0));
-            var end = Math.Min(data.Length, 10 + tagSize);
-            var pos = 10;
-
-            if ((flags & 0x40) != 0 && version >= 3 && pos + 4 <= end)
-            {
-                // Extended header: v2.4 size includes itself (synchsafe), v2.3 does not.
-                pos += version == 4 ? Synchsafe(data, pos) : 4 + (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos, 4));
-            }
-
-            var idLength = version == 2 ? 3 : 4;
-            var headerLength = version == 2 ? 6 : 10;
-            while (pos + headerLength <= end && data[pos] != 0)
-            {
-                var id = Encoding.ASCII.GetString(data, pos, idLength);
-                int size = version switch
-                {
-                    2 => (data[pos + 3] << 16) | (data[pos + 4] << 8) | data[pos + 5],
-                    4 => Synchsafe(data, pos + 4),
-                    _ => (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos + 4, 4)),
-                };
-                var body = pos + headerLength;
-                if (size <= 0 || body + size > end)
-                {
-                    break;
-                }
-
-                switch (id)
-                {
-                    case "TIT2" or "TT2": title ??= DecodeTextFrame(data, body, size); break;
-                    case "TPE1" or "TP1": artist ??= DecodeTextFrame(data, body, size); break;
-                    case "TALB" or "TAL": album ??= DecodeTextFrame(data, body, size); break;
-                    case "TRCK" or "TRK": track ??= DecodeTextFrame(data, body, size); break;
-                }
-
-                pos = body + size;
-            }
-        }
+        var (tags, audioStart) = ReadId3V2(data);
 
         // ID3v1 at the end, for whatever ID3v2 did not give.
         var audioEnd = data.Length;
-        if (data.Length >= 128 && data[^128] == 'T' && data[^127] == 'A' && data[^126] == 'G')
+        if (data.Length >= Id3V1Size && data.AsSpan(data.Length - Id3V1Size, 3).SequenceEqual("TAG"u8))
         {
-            audioEnd -= 128;
-            var v1 = data.Length - 128;
-            title ??= Latin1Field(data, v1 + 3, 30);
-            artist ??= Latin1Field(data, v1 + 33, 30);
-            album ??= Latin1Field(data, v1 + 63, 30);
-            if (track is null && data[v1 + 125] == 0 && data[v1 + 126] != 0)
-            {
-                track = data[v1 + 126].ToString();
-            }
+            audioEnd -= Id3V1Size;
+            var v1 = ReadId3V1(data, audioEnd);
+            tags = new Id3Tags(tags.Title ?? v1.Title, tags.Artist ?? v1.Artist, tags.Album ?? v1.Album, tags.Track ?? v1.Track);
         }
 
         var (bitrate, sampleRate, vbr, duration) = ReadAudioLength(data, audioStart, audioEnd);
-        return new Mp3Info(title, artist, album, track, bitrate, sampleRate, vbr, duration);
+        return new Mp3Info(tags.Title, tags.Artist, tags.Album, tags.Track, bitrate, sampleRate, vbr, duration);
+    }
+
+    private const int Id3V1Size = 128;
+    private const int Id3V2HeaderSize = 10;
+
+    /// <summary>ID3v2 at the start: "ID3", version, revision, flags, 4-byte synchsafe size, then frames.</summary>
+    /// <returns>The tags and where the audio begins.</returns>
+    private static (Id3Tags Tags, int AudioStart) ReadId3V2(byte[] data)
+    {
+        var tags = new Id3Tags();
+        if (data.Length < Id3V2HeaderSize || !data.AsSpan(0, 3).SequenceEqual("ID3"u8))
+        {
+            return (tags, 0);
+        }
+
+        var version = data[3];
+        var flags = data[5];
+        var tagSize = Synchsafe(data, 6);
+        var hasFooter = (flags & 0x10) != 0;
+        var hasExtendedHeader = (flags & 0x40) != 0 && version >= 3;
+        var end = Math.Min(data.Length, Id3V2HeaderSize + tagSize);
+        var pos = Id3V2HeaderSize;
+
+        if (hasExtendedHeader && pos + 4 <= end)
+        {
+            // v2.4 size includes itself (synchsafe), v2.3 does not.
+            pos += version == 4 ? Synchsafe(data, pos) : 4 + (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos, 4));
+        }
+
+        var idLength = version == 2 ? 3 : 4;
+        var headerLength = version == 2 ? 6 : 10;
+        while (pos + headerLength <= end && data[pos] != 0)
+        {
+            var id = Encoding.ASCII.GetString(data, pos, idLength);
+            int size = version switch
+            {
+                2 => (data[pos + 3] << 16) | (data[pos + 4] << 8) | data[pos + 5],
+                4 => Synchsafe(data, pos + 4),
+                _ => (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos + 4, 4)),
+            };
+            var body = pos + headerLength;
+            if (size <= 0 || body + size > end)
+            {
+                break;
+            }
+
+            tags = id switch
+            {
+                "TIT2" or "TT2" => tags with { Title = tags.Title ?? DecodeTextFrame(data, body, size) },
+                "TPE1" or "TP1" => tags with { Artist = tags.Artist ?? DecodeTextFrame(data, body, size) },
+                "TALB" or "TAL" => tags with { Album = tags.Album ?? DecodeTextFrame(data, body, size) },
+                "TRCK" or "TRK" => tags with { Track = tags.Track ?? DecodeTextFrame(data, body, size) },
+                _ => tags,
+            };
+            pos = body + size;
+        }
+
+        return (tags, Math.Min(data.Length, Id3V2HeaderSize + tagSize + (hasFooter ? Id3V2HeaderSize : 0)));
+    }
+
+    /// <summary>The fixed 128 bytes of an ID3v1 tag: "TAG", then 30-byte fields; the track number is the last byte of the comment.</summary>
+    private static Id3Tags ReadId3V1(byte[] data, int start)
+    {
+        var hasTrack = data[start + 125] == 0 && data[start + 126] != 0;
+        return new Id3Tags(
+            Latin1Field(data, start + 3, 30),
+            Latin1Field(data, start + 33, 30),
+            Latin1Field(data, start + 63, 30),
+            hasTrack ? data[start + 126].ToString() : null);
     }
 
     private static int Synchsafe(byte[] d, int p) =>
@@ -480,6 +505,8 @@ public static class RadioStationPack
     /// <summary>Writes a DBPF 1.0 file with index 7.0, nothing compressed - the layout the DLL reads.</summary>
     public static void WritePack(string path, IReadOnlyList<(uint Type, uint Instance, byte[] Data)> entries)
     {
+        ProtectedFileNames.ThrowIfReplacing(path);
+
         const int headerSize = 0x60;
         long total = headerSize + entries.Sum(e => (long)e.Data.Length) + entries.Count * 20L;
         if (total >= uint.MaxValue)

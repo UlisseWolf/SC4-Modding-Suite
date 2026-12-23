@@ -29,7 +29,7 @@ namespace SC4ModdingSuite.ViewModels;
 public sealed class S3DReorientDialogViewModel : ViewModelBase
 {
     private readonly MainWindowViewModel _document;
-    private readonly IReadOnlyList<DBPFEntry> _entries;
+    private readonly RepeatableEntryEdit _edit;
 
     public S3DReorientDialogViewModel(MainWindowViewModel document, IReadOnlyList<DBPFEntry> entries)
     {
@@ -38,19 +38,22 @@ public sealed class S3DReorientDialogViewModel : ViewModelBase
         // Stable, deterministic order - ascending Instance ID, which is how BAT-exported
         // rotation variants are conventionally numbered in practice (see this class's own
         // remarks on why this app doesn't assume a specific bit-level encoding beyond that).
-        _entries = entries.OrderBy(e => e.TGI.InstanceID).ToList();
+        // Without the Directory, which "select all" includes and which can't be changed.
+        _edit = new RepeatableEntryEdit(
+            document.Service,
+            entries.Where(e => !e.TGI.IsExactly(DbpfWriter.DirectoryTgi)).OrderBy(e => e.TGI.InstanceID));
 
-        var nonS3D = _entries.Count(e => e.TGI.TypeID != 0x5AD0E817);
+        var nonS3D = _edit.Originals.Count(e => e.TGI.TypeID != EntryTypeIds.S3D);
         StatusMessage = nonS3D > 0
-            ? $"Warning: {nonS3D} of {_entries.Count} selected entr(y/ies) are not S3D models - Reorient only makes sense for S3D model sets."
-            : $"{_entries.Count} S3D model(s) selected, ordered by ascending Instance ID.";
+            ? $"Warning: {nonS3D} of {_edit.Originals.Count} selected entr(y/ies) are not S3D models - Reorient only makes sense for S3D model sets."
+            : $"{_edit.Originals.Count} S3D model(s) selected, ordered by ascending Instance ID.";
 
-        ReorientCommand = new RelayCommand(_ => Reorient(), _ => _entries.Count >= 2);
+        ReorientCommand = new RelayCommand(_ => Reorient(), _ => _edit.Originals.Count >= 2);
     }
 
-    public int EntryCount => _entries.Count;
+    public int EntryCount => _edit.Originals.Count;
 
-    public IReadOnlyList<string> EntryInstanceHexInOrder => _entries.Select(e => $"0x{e.TGI.InstanceID:X8}").ToList();
+    public IReadOnlyList<string> EntryInstanceHexInOrder => _edit.Originals.Select(e => $"0x{e.TGI.InstanceID:X8}").ToList();
 
     private int _steps = 1;
     public int Steps
@@ -77,7 +80,7 @@ public sealed class S3DReorientDialogViewModel : ViewModelBase
 
     private void Reorient()
     {
-        if (_entries.Count < 2)
+        if (_edit.Originals.Count < 2)
         {
             StatusMessage = "Select at least 2 entries (the rotation variants to reassign) first.";
             return;
@@ -85,22 +88,24 @@ public sealed class S3DReorientDialogViewModel : ViewModelBase
 
         try
         {
-            var n = _entries.Count;
+            var n = _edit.Originals.Count;
             var signedSteps = Clockwise ? Steps : -Steps;
 
-            // entry[i] receives the raw bytes that entry[(i - steps) mod n] currently has -
-            // a cyclic rotation of content across slots, TGIs untouched.
-            var originalBytes = _entries.Select(e => e.ByteData ?? Array.Empty<byte>()).ToList();
+            // entry[i] receives the raw bytes that entry[(i - steps) mod n] had when the dialog
+            // opened - a cyclic rotation of content across slots, TGIs untouched. Starting from
+            // the original content each time, REORIENT can be pressed again with other steps.
+            var originalBytes = _edit.Originals.Select(e => e.ByteData ?? Array.Empty<byte>()).ToList();
 
             for (var i = 0; i < n; i++)
             {
                 var sourceIndex = ((i - signedSteps) % n + n) % n;
-                if (sourceIndex == i)
+                var bytes = originalBytes[sourceIndex];
+                if (bytes.AsSpan().SequenceEqual(_edit.Current[i].ByteData))
                 {
                     continue;
                 }
 
-                _document.Service.ReplaceEntryBytes(_entries[i], originalBytes[sourceIndex]);
+                _edit.ReplaceBytes(i, bytes);
             }
 
             _document.ReloadEntries();

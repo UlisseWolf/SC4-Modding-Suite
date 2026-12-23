@@ -1,15 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using csDBPF;
 
 namespace SC4ModdingSuite.Models;
 
 /// <summary>
-/// Replaces <c>DBPFEntryEXMP.Encode(bool compress)</c>, which has three bugs in this csDBPF
+/// Replaces <c>DBPFEntryEXMP.Encode(bool compress)</c>, which has four bugs in this csDBPF
 /// build:
 ///
 /// <list type="number">
+/// <item><description>It starts with <c>if (!_isDecoded) return;</c>, but <c>Decode()</c> never
+/// sets that private field, so it silently does nothing: a changed property showed in the UI
+/// and was dropped on save.</description></item>
 /// <item><description>It unconditionally calls <c>QFS.Compress(ByteData)</c> regardless of
 /// the <c>compress</c> argument, and never null-checks the result.
 /// <c>QfsCompression.Compress</c> returns <see langword="null"/> for any payload under 50
@@ -80,10 +84,10 @@ public static class ExemplarEncodeWorkaround
 
         var bytes = new List<byte>();
         bytes.AddRange(id.ToBytes(true));
-        bytes.AddRange(BitConverter.GetBytes(parent.Type));
-        bytes.AddRange(BitConverter.GetBytes(parent.Group));
-        bytes.AddRange(BitConverter.GetBytes(parent.Instance));
-        bytes.AddRange(BitConverter.GetBytes(exemplar.ListOfProperties.Count));
+        bytes.AddRange(LittleEndian.GetBytes(parent.Type));
+        bytes.AddRange(LittleEndian.GetBytes(parent.Group));
+        bytes.AddRange(LittleEndian.GetBytes(parent.Instance));
+        bytes.AddRange(LittleEndian.GetBytes(exemplar.ListOfProperties.Count));
         foreach (var property in exemplar.ListOfProperties.Values)
         {
             bytes.AddRange(EncodeProperty(property));
@@ -92,16 +96,42 @@ public static class ExemplarEncodeWorkaround
         var uncompressed = bytes.ToArray();
         var compressed = compress ? QFS.Compress(uncompressed) : null;
 
+        SetByteData(exemplar, compressed ?? uncompressed);
+
+        // Encode() itself starts with "if (!_isDecoded) return;" - set unconditionally so a
+        // later real Encode() call on this same object doesn't silently no-op.
+        IsDecodedField?.SetValue(exemplar, true);
+    }
+
+    /// <summary>
+    /// Compresses or decompresses the entry's existing bytes, without decoding the exemplar.
+    /// Compression doesn't need its properties, and rebuilding it from csDBPF's
+    /// <c>Decode()</c> went wrong in two ways: on text exemplars it threw, because csDBPF then
+    /// loads <c>new_properties.xml</c> from a folder on its author's PC
+    /// (<c>C:\source\repos\csDBPF\...</c>), and bytes csDBPF can't read (a damaged
+    /// exemplar, data after the last property) were silently dropped.
+    /// Payloads that QFS can't make smaller stay uncompressed.
+    /// </summary>
+    public static void SetCompression(DBPFEntryEXMP exemplar, bool compress)
+    {
+        if (exemplar.IsCompressed == compress)
+        {
+            return;
+        }
+
+        var uncompressed = RawEntryBytes.GetDecompressed(exemplar)
+            ?? throw new InvalidOperationException("The exemplar's data could not be read.");
+        SetByteData(exemplar, (compress ? QFS.Compress(uncompressed) : null) ?? uncompressed);
+    }
+
+    private static void SetByteData(DBPFEntryEXMP exemplar, byte[] bytes)
+    {
         if (ByteDataSetter is null)
         {
             throw new InvalidOperationException("csDBPF's DBPFEntry.ByteData setter wasn't found by reflection - csDBPF version mismatch?");
         }
 
-        ByteDataSetter.Invoke(exemplar, new object[] { compressed ?? uncompressed });
-
-        // Encode() itself starts with "if (!_isDecoded) return;" - set unconditionally so a
-        // later real Encode() call on this same object doesn't silently no-op.
-        IsDecodedField?.SetValue(exemplar, true);
+        ByteDataSetter.Invoke(exemplar, new object[] { bytes });
     }
 
     /// <summary>
@@ -119,7 +149,7 @@ public static class ExemplarEncodeWorkaround
                 && (raw[0] == (byte)'E' || raw[0] == (byte)'C')
                 && raw[1] == (byte)'Q' && raw[2] == (byte)'Z' && raw[3] == (byte)'B')
             {
-                return (BitConverter.ToUInt32(raw, 8), BitConverter.ToUInt32(raw, 12), BitConverter.ToUInt32(raw, 16));
+                return (LittleEndian.ToUInt32(raw, 8), LittleEndian.ToUInt32(raw, 12), LittleEndian.ToUInt32(raw, 16));
             }
         }
         catch
@@ -131,6 +161,31 @@ public static class ExemplarEncodeWorkaround
     }
 
     /// <summary>
+    /// For properties typed in by a person or sent by an MCP client. A file may hold a numeric
+    /// property without values, and it is kept, but creating one is a mistake.
+    /// </summary>
+    public static void ThrowIfEmpty(DBPFProperty property)
+    {
+        if (property is not DBPFPropertyString && property.GetTypedData().Length == 0)
+        {
+            throw new ArgumentException($"Property 0x{property.ID:X8} needs at least one value.");
+        }
+    }
+
+    /// <summary>
+    /// A numeric property with no values, which csDBPF's <c>ToBytes()</c> can't write (it reads
+    /// the first value). Same layout as any other array: ID, DataType, KeyType 0x80, an unused
+    /// byte, then a count of zero.
+    /// </summary>
+    private static byte[] EncodeEmptyArray(DBPFProperty property) =>
+        LittleEndian.GetBytes(property.ID)
+            .Concat(LittleEndian.GetBytes((ushort)property.DataType))
+            .Concat(LittleEndian.GetBytes((ushort)0x80))
+            .Append((byte)0)
+            .Concat(LittleEndian.GetBytes(0u))
+            .ToArray();
+
+    /// <summary>
     /// <c>property.ToBytes()</c>, except for STRING properties (see this class's own doc
     /// comment for why): builds the layout directly instead - ID, DataType, KeyType
     /// (always 0x80 for String), an unused flag byte, then the string's byte length and
@@ -140,18 +195,18 @@ public static class ExemplarEncodeWorkaround
     {
         if (property is not DBPFPropertyString stringProperty)
         {
-            return property.ToBytes();
+            return property.GetTypedData().Length == 0 ? EncodeEmptyArray(property) : property.ToBytes();
         }
 
         var text = new string((char[])stringProperty.GetTypedData());
         var textBytes = text.ToBytes(true);
 
         var bytes = new List<byte>();
-        bytes.AddRange(BitConverter.GetBytes(property.ID));
-        bytes.AddRange(BitConverter.GetBytes((ushort)property.DataType));
-        bytes.AddRange(BitConverter.GetBytes((ushort)0x80));
+        bytes.AddRange(LittleEndian.GetBytes(property.ID));
+        bytes.AddRange(LittleEndian.GetBytes((ushort)property.DataType));
+        bytes.AddRange(LittleEndian.GetBytes((ushort)0x80));
         bytes.Add(0);
-        bytes.AddRange(BitConverter.GetBytes((uint)textBytes.Length));
+        bytes.AddRange(LittleEndian.GetBytes((uint)textBytes.Length));
         bytes.AddRange(textBytes);
         return bytes.ToArray();
     }

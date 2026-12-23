@@ -72,7 +72,7 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>True while the selected entry is something this panel can actually save (a real, writable DBPFEntryLTEXT).</summary>
-    public bool IsLtextEntrySelected => SelectedEntry?.Entry is DBPFEntryLTEXT;
+    public bool IsLtextEntrySelected => SelectedEntry?.Entry is DBPFEntryLTEXT entry && EntryTypeClassifier.IsLtext(entry);
 
     /// <summary>
     /// Whether the third panel (Grid.Column="2" in DbpfWorkspaceView.axaml) should show the
@@ -107,42 +107,12 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// Shared "does this entry belong to the LTEXT family" test - same rule
-    /// <c>MatchesCurrentEditorMode</c> uses to build the filtered entry list for "LTEXT
-    /// Editor" mode: a genuine <see cref="DBPFEntryLTEXT"/>, or a "special"/non-standard-
-    /// group entry under the shared WAV/LTEXT/XA Type ID that decodes as the LTEXT binary
-    /// layout (see <see cref="EntryTypeClassifier"/>) without looking like a RIFF/WAVE file.
+    /// Whether the entry is an LTEXT, whatever class csDBPF gave it
+    /// (see <see cref="EntryTypeClassifier.IsLtext"/>).
     /// </summary>
-    private static bool IsLtextFamilyEntry(EntryItemViewModel vm)
-    {
-        var tgi = vm.Entry.TGI;
+    private static bool IsLtextFamilyEntry(EntryItemViewModel vm) => EntryTypeClassifier.IsLtext(vm.Entry);
 
-        if (!EntryTypeClassifier.IsLtextWavXaType(tgi))
-        {
-            return vm.Entry is DBPFEntryLTEXT;
-        }
-
-        if (vm.Entry is DBPFEntryLTEXT)
-        {
-            return true;
-        }
-
-        var bytes = RawEntryBytes.GetDecompressed(vm.Entry);
-        return !EntryTypeClassifier.LooksLikeRiffWav(bytes) && EntryTypeClassifier.TryDecodeAsLtext(bytes) is not null;
-    }
-
-    /// <summary>Best-effort text for any LTEXT-family entry, whether or not csDBPF decoded it as a real DBPFEntryLTEXT (see <see cref="IsLtextFamilyEntry"/>).</summary>
-    private static string? GetLtextText(DBPFEntry entry)
-    {
-        if (entry is DBPFEntryLTEXT ltext)
-        {
-            entry.Decode();
-            return ltext.Text;
-        }
-
-        var bytes = RawEntryBytes.GetDecompressed(entry);
-        return EntryTypeClassifier.LooksLikeRiffWav(bytes) ? null : EntryTypeClassifier.TryDecodeAsLtext(bytes);
-    }
+    private static string? GetLtextText(DBPFEntry entry) => EntryTypeClassifier.ReadLtext(entry);
 
     /// <summary>
     /// Refreshes <see cref="LtextEditText"/> for the newly-selected entry - called from
@@ -172,7 +142,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void UpsertEntryViewModel(DBPFEntry entry)
     {
-        var index = Entries.ToList().FindIndex(vm => vm.Entry.TGI.Matches(entry.TGI));
+        var index = Entries.ToList().FindIndex(vm => vm.Entry.TGI.IsExactly(entry.TGI));
         if (index < 0)
         {
             Entries.Add(new EntryItemViewModel(entry));
@@ -197,7 +167,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void SaveLtextFile()
     {
-        if (SelectedEntry?.Entry is not DBPFEntryLTEXT ltext)
+        if (!IsLtextEntrySelected || SelectedEntry?.Entry is not { } ltext)
         {
             StatusMessage = "Select an LTEXT entry first.";
             return;
@@ -216,7 +186,7 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// "SALVA TUTTO IL FILE PER LINGUA" / "SAVE ALL FILE FOR LANGUAGE": clones every LTEXT
+    /// "SAVE ALL FILE FOR LANGUAGE": clones every LTEXT
     /// entry currently in the package to <see cref="LtextTargetLanguage"/>'s TGI (see
     /// <see cref="LtextTgiLanguage.TgiForLanguage"/>, treating each entry's own TGI as
     /// already sitting at <see cref="LtextSourceLanguage"/>'s offset) - creating a new
@@ -235,50 +205,14 @@ public sealed partial class MainWindowViewModel
 
         try
         {
-            if (SelectedEntry?.Entry is DBPFEntryLTEXT)
+            EntryTypeClassifier.ThrowIfAnyIsDamaged(_service.Entries);
+            if (IsLtextEntrySelected && SelectedEntry is not null)
             {
                 _service.UpsertLtextEntry(SelectedEntry.Entry.TGI, LtextEditText);
                 SelectedEntry.Refresh();
             }
 
-            var created = 0;
-            var updated = 0;
-
-            foreach (var vm in Entries.ToList())
-            {
-                if (!IsLtextFamilyEntry(vm) || vm.Entry.TGI.TypeID != DBPFTGI.LTEXT.TypeID)
-                {
-                    continue;
-                }
-
-                var text = GetLtextText(vm.Entry);
-                if (text is null)
-                {
-                    continue;
-                }
-
-                var targetTgi = LtextTgiLanguage.TgiForLanguage(vm.Entry.TGI, LtextSourceLanguage, LtextTargetLanguage);
-                if (targetTgi.Matches(vm.Entry.TGI))
-                {
-                    // Source and target language resolve to the same TGI (e.g. both left
-                    // at "Default") - nothing to clone, this *is* that language's entry.
-                    continue;
-                }
-
-                var existedBefore = _service.TryGetEntry(targetTgi) is not null;
-                var newEntry = _service.UpsertLtextEntry(targetTgi, text);
-                UpsertEntryViewModel(newEntry);
-
-                if (existedBefore)
-                {
-                    updated++;
-                }
-                else
-                {
-                    created++;
-                }
-            }
-
+            var (created, updated) = CopyLtextToTargetLanguage();
             RefreshDisplayedEntries();
             _service.Save();
             StatusMessage =
@@ -289,6 +223,53 @@ public sealed partial class MainWindowViewModel
         {
             StatusMessage = $"Error saving whole file for language: {ex.Message}";
         }
+    }
+
+    /// <summary>
+    /// Copies every LTEXT entry to the target language's TGI, creating the entry or replacing
+    /// its text.
+    /// </summary>
+    private (int Created, int Updated) CopyLtextToTargetLanguage()
+    {
+        var created = 0;
+        var updated = 0;
+
+        foreach (var vm in Entries.ToList())
+        {
+            if (!IsLtextFamilyEntry(vm) || vm.Entry.TGI.TypeID != DBPFTGI.LTEXT.TypeID)
+            {
+                continue;
+            }
+
+            var text = GetLtextText(vm.Entry);
+            if (text is null)
+            {
+                continue;
+            }
+
+            var targetTgi = LtextTgiLanguage.TgiForLanguage(vm.Entry.TGI, LtextSourceLanguage, LtextTargetLanguage);
+            if (targetTgi.IsExactly(vm.Entry.TGI))
+            {
+                // Source and target language resolve to the same TGI (e.g. both left
+                // at "Default") - nothing to clone, this *is* that language's entry.
+                continue;
+            }
+
+            var existedBefore = _service.TryGetEntry(targetTgi) is not null;
+            var newEntry = _service.UpsertLtextEntry(targetTgi, text);
+            UpsertEntryViewModel(newEntry);
+
+            if (existedBefore)
+            {
+                updated++;
+            }
+            else
+            {
+                created++;
+            }
+        }
+
+        return (created, updated);
     }
 
     /// <summary>
@@ -303,6 +284,7 @@ public sealed partial class MainWindowViewModel
     {
         try
         {
+            EntryTypeClassifier.ThrowIfAnyIsDamaged(_service.Entries);
             var poEntries = new List<PoEntry>();
 
             foreach (var vm in Entries)
@@ -323,7 +305,7 @@ public sealed partial class MainWindowViewModel
 
                 var targetTgi = LtextTgiLanguage.TgiForLanguage(tgi, LtextSourceLanguage, LtextTargetLanguage);
                 var msgstr = string.Empty;
-                if (!targetTgi.Matches(tgi) && _service.TryGetEntry(targetTgi) is { } targetEntry)
+                if (!targetTgi.IsExactly(tgi) && _service.TryGetEntry(targetTgi) is { } targetEntry)
                 {
                     msgstr = GetLtextText(targetEntry) ?? string.Empty;
                 }
@@ -373,7 +355,7 @@ public sealed partial class MainWindowViewModel
                     continue;
                 }
 
-                var sourceTgi = new TGI(typeId, groupId, instanceId);
+                var sourceTgi = TgiFactory.Exact(typeId, groupId, instanceId);
                 var targetTgi = LtextTgiLanguage.TgiForLanguage(sourceTgi, LtextSourceLanguage, LtextTargetLanguage);
 
                 var newEntry = _service.UpsertLtextEntry(targetTgi, poEntry.Msgstr);
@@ -415,6 +397,24 @@ public sealed partial class MainWindowViewModel
     // ---------------------------------------------------------------
 
     /// <summary>
+    /// Whether the translation grid can be opened. A damaged entry would be missing from it, and
+    /// the language of the others is worked out from the whole family.
+    /// </summary>
+    public bool CanOpenLtextTranslationGrid()
+    {
+        try
+        {
+            EntryTypeClassifier.ThrowIfAnyIsDamaged(_service.Entries);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not open the translations: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Groups every LTEXT-family entry in the package into rows (by Instance ID) and cells
     /// (by detected language offset from that family's own lowest Group ID, treated as the
     /// family's base/"Default" - the same convention <see cref="BuildUiElementTemplates"/>-
@@ -443,7 +443,7 @@ public sealed partial class MainWindowViewModel
         foreach (var (instanceId, members) in byInstance.OrderBy(kv => kv.Key))
         {
             var baseGroup = members.Min(m => m.Entry.TGI.GroupID);
-            var baseTgi = new TGI(DBPFTGI.LTEXT.TypeID, baseGroup, instanceId);
+            var baseTgi = TgiFactory.Exact(DBPFTGI.LTEXT.TypeID, baseGroup, instanceId);
             var orderedMembers = members.OrderBy(m => m.Entry.TGI.GroupID).ToList();
 
             var preview = GetLtextText(orderedMembers[0].Entry) ?? string.Empty;

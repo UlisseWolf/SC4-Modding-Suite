@@ -19,6 +19,11 @@ namespace SC4ModdingSuite.Models;
 /// Blender, 3ds Max, and any other standard 3DS-aware tool, which is the actual point of
 /// this feature (get S3D geometry into a real modeling tool and back).
 /// </para>
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the public chunk IDs above; not checked with files of
+/// other programs.
+/// </para>
 /// </summary>
 public static class Autodesk3ds
 {
@@ -298,38 +303,38 @@ public static class Autodesk3ds
 
             if (id == VertexListChunk)
             {
-                var count = BitConverter.ToUInt16(data, payloadStart);
+                var count = LittleEndian.ToUInt16(data, payloadStart);
                 var p = payloadStart + 2;
                 for (var i = 0; i < count && p + 12 <= end; i++)
                 {
                     mesh.Vertices.Add(new Vector3(
-                        BitConverter.ToSingle(data, p),
-                        BitConverter.ToSingle(data, p + 4),
-                        BitConverter.ToSingle(data, p + 8)));
+                        LittleEndian.ToSingle(data, p),
+                        LittleEndian.ToSingle(data, p + 4),
+                        LittleEndian.ToSingle(data, p + 8)));
                     p += 12;
                 }
             }
             else if (id == FaceListChunk)
             {
-                var count = BitConverter.ToUInt16(data, payloadStart);
+                var count = LittleEndian.ToUInt16(data, payloadStart);
                 var p = payloadStart + 2;
                 for (var i = 0; i < count && p + 8 <= end; i++)
                 {
                     mesh.Faces.Add((
-                        BitConverter.ToUInt16(data, p),
-                        BitConverter.ToUInt16(data, p + 2),
-                        BitConverter.ToUInt16(data, p + 4)));
+                        LittleEndian.ToUInt16(data, p),
+                        LittleEndian.ToUInt16(data, p + 2),
+                        LittleEndian.ToUInt16(data, p + 4)));
                     p += 8; // 3 indices + face flags
                 }
             }
             else if (id == MappingCoordsChunk)
             {
-                var count = BitConverter.ToUInt16(data, payloadStart);
+                var count = LittleEndian.ToUInt16(data, payloadStart);
                 var p = payloadStart + 2;
                 for (var i = 0; i < count && p + 8 <= end; i++)
                 {
-                    var u = BitConverter.ToSingle(data, p);
-                    var v = BitConverter.ToSingle(data, p + 4);
+                    var u = LittleEndian.ToSingle(data, p);
+                    var v = LittleEndian.ToSingle(data, p + 4);
                     mesh.Uvs.Add(new Vector2(u, -v)); // undo the V flip applied on export
                     p += 8;
                 }
@@ -344,8 +349,8 @@ public static class Autodesk3ds
     /// <summary>Reads a chunk header (2-byte ID + 4-byte total length, length includes the 6-byte header itself) at <paramref name="offset"/>.</summary>
     private static (ushort Id, uint Size, int PayloadStart, int PayloadEnd) ReadChunkHeader(byte[] data, int offset)
     {
-        var id = BitConverter.ToUInt16(data, offset);
-        var size = BitConverter.ToUInt32(data, offset + 2);
+        var id = LittleEndian.ToUInt16(data, offset);
+        var size = LittleEndian.ToUInt32(data, offset + 2);
         var payloadStart = offset + 6;
         var payloadEnd = offset + (int)Math.Max(size, 6);
         return (id, Math.Max(size, 6), payloadStart, payloadEnd);
@@ -379,7 +384,7 @@ public static class Autodesk3ds
         return result;
     }
 
-    private static void WriteUInt16(Stream stream, ushort value) => stream.Write(BitConverter.GetBytes(value));
-    private static void WriteUInt32(Stream stream, uint value) => stream.Write(BitConverter.GetBytes(value));
-    private static void WriteSingle(Stream stream, float value) => stream.Write(BitConverter.GetBytes(value));
+    private static void WriteUInt16(Stream stream, ushort value) => stream.Write(LittleEndian.GetBytes(value));
+    private static void WriteUInt32(Stream stream, uint value) => stream.Write(LittleEndian.GetBytes(value));
+    private static void WriteSingle(Stream stream, float value) => stream.Write(LittleEndian.GetBytes(value));
 }

@@ -67,13 +67,13 @@ public sealed class DirectoryDialogViewModel : ViewModelBase
             return;
         }
 
-        var dirEntry = file.ListOfEntries.FirstOrDefault(e => SameTgi(e.TGI, DbpfWriter.DirectoryTgi));
+        var dirEntry = file.ListOfEntries.FirstOrDefault(e => e.TGI.IsExactly(DbpfWriter.DirectoryTgi));
         var declared = dirEntry is null ? new List<(TGI Tgi, uint Size)>() : ParseDirectory(dirEntry);
 
         // A package can legitimately contain the same TGI twice (e.g. duplicated LTEXT
         // records), so group instead of ToDictionary, which would throw on a duplicate key.
         var actualByTgi = file.ListOfEntries
-            .Where(e => !SameTgi(e.TGI, DbpfWriter.DirectoryTgi))
+            .Where(e => !e.TGI.IsExactly(DbpfWriter.DirectoryTgi))
             .GroupBy(e => Key(e.TGI))
             .ToDictionary(g => g.Key, g => g.First());
 
@@ -85,24 +85,13 @@ public sealed class DirectoryDialogViewModel : ViewModelBase
             declaredKeys.Add(key);
             actualByTgi.TryGetValue(key, out var actual);
 
-            DirectorySyncStatus status;
-            if (actual is null)
-            {
-                status = DirectorySyncStatus.DeclaredButMissing;
-            }
-            else
-            {
-                var actualBytes = RawEntryBytes.GetDecompressed(actual);
-                status = (actualBytes?.Length ?? 0) == size ? DirectorySyncStatus.Ok : DirectorySyncStatus.SizeMismatch;
-            }
-
-            Rows.Add(new DirectoryRowViewModel { Tgi = tgi, DeclaredUncompressedSize = size, ActualEntry = actual, Status = status });
+            Rows.Add(new DirectoryRowViewModel { Tgi = tgi, DeclaredUncompressedSize = size, ActualEntry = actual, Status = CompareWithDeclared(actual, size) });
         }
 
         // Entries that are compressed right now but weren't declared in the on-disk
         // Directory subfile at all - e.g. compressed by a tool that forgot to (re)write
         // that table.
-        foreach (var entry in file.ListOfEntries.Where(e => e.IsCompressed && !SameTgi(e.TGI, DbpfWriter.DirectoryTgi)))
+        foreach (var entry in file.ListOfEntries.Where(e => e.IsCompressed && !e.TGI.IsExactly(DbpfWriter.DirectoryTgi)))
         {
             if (declaredKeys.Add(Key(entry.TGI)))
             {
@@ -119,6 +108,17 @@ public sealed class DirectoryDialogViewModel : ViewModelBase
         SelectCommand.RaiseCanExecuteChanged();
     }
 
+    private static DirectorySyncStatus CompareWithDeclared(DBPFEntry? actual, uint declaredSize)
+    {
+        if (actual is null)
+        {
+            return DirectorySyncStatus.DeclaredButMissing;
+        }
+
+        var actualSize = RawEntryBytes.GetDecompressed(actual)?.Length ?? 0;
+        return actualSize == declaredSize ? DirectorySyncStatus.Ok : DirectorySyncStatus.SizeMismatch;
+    }
+
     private void SelectInList()
     {
         if (SelectedRow?.ActualEntry is { } entry)
@@ -128,8 +128,6 @@ public sealed class DirectoryDialogViewModel : ViewModelBase
     }
 
     private static (uint, uint, uint) Key(TGI tgi) => (tgi.TypeID, tgi.GroupID, tgi.InstanceID);
-
-    private static bool SameTgi(TGI a, TGI b) => a.TypeID == b.TypeID && a.GroupID == b.GroupID && a.InstanceID == b.InstanceID;
 
     private static List<(TGI Tgi, uint Size)> ParseDirectory(DBPFEntry dirEntry)
     {
@@ -143,7 +141,7 @@ public sealed class DirectoryDialogViewModel : ViewModelBase
             var group = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(4, 4));
             var instance = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(8, 4));
             var size = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(12, 4));
-            records.Add((new TGI(type, group, instance), size));
+            records.Add((TgiFactory.Exact(type, group, instance), size));
         }
 
         return records;
