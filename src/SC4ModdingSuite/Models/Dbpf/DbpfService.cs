@@ -167,8 +167,14 @@ public sealed class DbpfService
     /// which need to place a translated string at a specific language-offset TGI (see
     /// <see cref="LtextTgiLanguage"/>) whether or not an entry already happens to exist
     /// there yet.
+    ///
+    /// <para>
+    /// An entry that already has this text is left as it is. These actions write every text they
+    /// show, edited or not, and encoding one again can change its bytes: a text without a
+    /// header (see <see cref="EntryTypeClassifier.TryDecodeAsHeaderlessText"/>) would get one.
+    /// </para>
     /// </summary>
-    /// <returns>The created or updated <see cref="DBPFEntryLTEXT"/>.</returns>
+    /// <returns>The created, updated or unchanged <see cref="DBPFEntryLTEXT"/>.</returns>
     public DBPFEntryLTEXT UpsertLtextEntry(TGI tgi, string text)
     {
         if (CurrentFile is null)
@@ -177,6 +183,11 @@ public sealed class DbpfService
         }
 
         var existing = DbpfFileFixes.FindEntry(CurrentFile, tgi);
+
+        if (existing is DBPFEntryLTEXT unchanged && EntryTypeClassifier.ReadLtext(unchanged) == text)
+        {
+            return unchanged;
+        }
 
         DBPFEntryLTEXT ltext;
         if (existing is DBPFEntryLTEXT existingLtext)

@@ -345,6 +345,13 @@ LTEXT, WAV, LEV and XA share Type `2026960B`. csDBPF gives everything outside th
 LTEXT class, with a null text if the bytes are something else, so a LEV looked like an empty
 text and saving it destroyed the table. `EntryTypeClassifier.IsLtext` looks at the bytes.
 
+### LTEXT without a header
+
+Many plugins store a text as plain ASCII or UTF-8, without the character count and the `0x1000`
+marker: names of props, texts of queries, down to a single character. csDBPF gives them a null
+text, and its `Decode()` throws for those under 4 bytes. `EntryTypeClassifier.ReadLtext` reads
+them. A text that is edited is saved as a standard LTEXT; the others keep their bytes.
+
 ### Files csDBPF can't read whole
 
 csDBPF hides every error while it opens a file. A file that isn't a DBPF package looks like an

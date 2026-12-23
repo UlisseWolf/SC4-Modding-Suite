@@ -225,6 +225,8 @@ All entries use Group ID `0x5AD10CA3`; audio instances are unique across the fou
 ### LTEXT and translation
 
 - Per-language save, or save for every detected language at once.
+- Texts stored without the standard LTEXT header, common in older plugins, are read and edited
+  like the others.
 - **Poedit `.po` / `.pot`** import and export.
 - **Translation Grid:** every LTEXT string grouped by family with all languages side by
   side, plus one-click **AI-assisted first-draft translation** using your own LLM provider

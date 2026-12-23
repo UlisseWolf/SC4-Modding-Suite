@@ -35,6 +35,22 @@ public sealed class SharedTypeTests
     [InlineData("RIFF\u0004\0\0\0WAVE", null, ".wav")]
     [InlineData("XAJ\0\u0004\0\0\0abcd", null, ".bin")]
     [InlineData("", null, ".bin")]
+    // Texts without the character count and the 0x1000 marker, as many plugins have them.
+    [InlineData("TAX", "TAX", ".txt")]
+    [InlineData("20", "20", ".txt")]
+    [InlineData("5", "5", ".txt")]
+    [InlineData("10\r\n", "10\r\n", ".txt")]
+    [InlineData("#city#", "#city#", ".txt")]
+    [InlineData("Total:\r\n#m@100#", "Total:\r\n#m@100#", ".txt")]
+    [InlineData("version 2 of #city#", "version 2 of #city#", ".txt")]
+    [InlineData("\u00EF\u00BB\u00BFSaab340", "Saab340", ".txt")]
+    [InlineData("Caf\u00C3\u00A9", "Caf\u00E9", ".txt")]
+    // The two LEV layouts of Sound.dat: one of its 71 tables uses spaces instead of tabs.
+    [InlineData("version 7\r\n#\tvol\tpri\r\n\t830\t0\r\n", null, ".lev")]
+    [InlineData("version 7\r\n#       vol     pri\r\n        937     0\r\n", null, ".lev")]
+    // Not understood, so never shown as a text: Maxis' 32-bit length, and bytes that aren't UTF-8.
+    [InlineData("\u0005\0\0\0Don't", null, ".bin")]
+    [InlineData("Caf\u00E9", null, ".bin")]
     public void Entries_from_disk_are_told_apart_by_their_bytes(string content, string? text, string extension)
     {
         using var folder = new TempFolder();
@@ -50,5 +66,25 @@ public sealed class SharedTypeTests
         var exported = folder.File("exported");
         EntryExporter.ExportEntryTo(entry, exported);
         Assert.Equal(text is null ? data : Encoding.UTF8.GetBytes(text), File.ReadAllBytes(exported));
+    }
+
+    [Fact]
+    public void Writing_the_text_an_entry_already_has_leaves_its_bytes_alone()
+    {
+        var data = Encoding.ASCII.GetBytes("TAX");
+        using var folder = new TempFolder();
+        var path = folder.File("a.dat");
+        TestPackages.NewPackage((Tgi, data, false)).SaveAs(path);
+
+        var service = TestPackages.Open(path);
+        service.UpsertLtextEntry(Tgi, "TAX");
+        Assert.Empty(service.RecordedEntries);
+        service.Save();
+        TestPackages.AssertHolds(DbpfFileReader.Open(path), (Tgi, data));
+
+        service.UpsertLtextEntry(Tgi, "IR");
+        Assert.Single(service.RecordedEntries);
+        service.Save();
+        TestPackages.AssertHolds(DbpfFileReader.Open(path), (Tgi, new byte[] { 2, 0, 0, 0x10, (byte)'I', 0, (byte)'R', 0 }));
     }
 }

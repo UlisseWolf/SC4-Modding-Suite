@@ -20,10 +20,11 @@ namespace SC4ModdingSuite.Models;
 ///
 /// <list type="bullet">
 /// <item>bytes starting with the RIFF container magic → WAV;</item>
-/// <item>otherwise → LTEXT (the overwhelmingly common case for this Type ID in real SC4
-/// packages; XA is intentionally not specifically detected here, out of scope for a
-/// "viewer" - it would just show as unreadable text, same as Ilive Reader falling back to
-/// FLG_UNKNOWN for content it can't otherwise identify).</item>
+/// <item>the 0x1000 marker after the character count → LTEXT;</item>
+/// <item>a LEV table (see <see cref="LevCodec.LooksLikeLev"/>) → LEV;</item>
+/// <item>only readable characters → LTEXT without a header (see
+/// <see cref="TryDecodeAsHeaderlessText"/>);</item>
+/// <item>otherwise → not a text. That is mostly XA audio, which isn't decoded here.</item>
 /// </list>
 ///
 /// Important: Type ID <c>0x00000000</c> is <b>not</b> "blank/unrecognized" - it is the
@@ -74,6 +75,41 @@ public static class EntryTypeClassifier
     }
 
     /// <summary>
+    /// Decodes a text stored without the character count and the 0x1000 marker, as plain
+    /// ASCII or UTF-8 text: names of props, texts of queries, down to a single character.
+    /// Returns null for anything else.
+    ///
+    /// <para>
+    /// Confidence: <b>probable</b>. No documentation describes this variant. It was found in 1,164 of
+    /// the 38,205 entries of this Type ID in 25,912 plugin files: 1,126 are ASCII and 38 are UTF-8,
+    /// those with a byte order mark. Text that is not UTF-8 was never found, so its encoding
+    /// is not guessed. Neither are the entries with control characters, such as the
+    /// "Don't localize" string of Maxis' own plugins, which starts with a 32-bit length.
+    /// </para>
+    /// </summary>
+    public static string? TryDecodeAsHeaderlessText(byte[]? data)
+    {
+        if (data is not { Length: > 0 } || Array.Exists(data, IsControlCharacter) || LevCodec.LooksLikeLev(data))
+        {
+            return null;
+        }
+
+        try
+        {
+            return StrictUtf8.GetString(data).TrimStart('\uFEFF');
+        }
+        catch (DecoderFallbackException)
+        {
+            return null;
+        }
+    }
+
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    private static bool IsControlCharacter(byte value) =>
+        value is < 0x20 or 0x7F && value is not ((byte)'\t' or (byte)'\r' or (byte)'\n');
+
+    /// <summary>
     /// True if the entry really holds an LTEXT. csDBPF gives the class
     /// <see cref="DBPFEntryLTEXT"/> to everything with this Type ID outside the WAV group,
     /// whatever its bytes are: LEV tables and XA audio too, with a null text. Trusting the
@@ -104,7 +140,7 @@ public static class EntryTypeClassifier
             return null;
         }
 
-        return LooksLikeRiffWav(bytes) ? null : TryDecodeAsLtext(bytes);
+        return LooksLikeRiffWav(bytes) ? null : TryDecodeAsLtext(bytes) ?? TryDecodeAsHeaderlessText(bytes);
     }
 
     /// <summary>

@@ -134,6 +134,30 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(table.Replace("2", "5"), Encoding.Latin1.GetString(RawEntryBytes.GetDecompressed(saved)!));
     }
 
+    [Fact]
+    public void Saving_the_translations_changes_only_the_edited_text_of_those_without_a_header()
+    {
+        var tax = TgiFactory.Exact(EntryTypeIds.LtextWavXaLev, 9, 1);
+        var city = TgiFactory.Exact(EntryTypeIds.LtextWavXaLev, 9, 2);
+        var cityData = Encoding.ASCII.GetBytes("#city#");
+        using var folder = new TempFolder();
+        var viewModel = Open(folder, (tax, Encoding.ASCII.GetBytes("TAX"), false), (city, cityData, false));
+
+        viewModel.SelectEntryByTgi(city);
+        Assert.True(viewModel.SaveLtextFileCommand.CanExecute(null) && viewModel.ShowLtextEditor);
+        Assert.Equal("#city#", viewModel.LtextEditText);
+        Assert.False(viewModel.SaveStructuredFormatCommand.CanExecute(null));
+
+        var rows = viewModel.BuildLtextTranslationRows();
+        Assert.Equal(new[] { "TAX", "#city#" }, rows.Select(row => Assert.Single(row.Cells).Text));
+        rows[0].Cells[0].Text = "IR";
+        viewModel.SaveLtextTranslationGrid(rows);
+
+        var saved = DbpfFileReader.Open(folder.File("a.dat"));
+        Assert.Equal("IR", EntryTypeClassifier.ReadLtext(TestPackages.Entry(saved, tax)));
+        Assert.Equal(cityData, RawEntryBytes.GetDecompressed(TestPackages.Entry(saved, city)));
+    }
+
     /// <summary>Character count, the 0x1000 marker, UTF-16 text; padded, so it can be compressed.</summary>
     private static readonly byte[] LtextWithHello =
         new byte[] { 5, 0, 0, 0x10 }.Concat(Encoding.Unicode.GetBytes("Hello")).Concat(new byte[100]).ToArray();
