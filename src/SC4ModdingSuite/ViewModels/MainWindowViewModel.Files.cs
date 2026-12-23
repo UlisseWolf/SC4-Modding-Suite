@@ -128,11 +128,12 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>Exports every entry currently in the package into <paramref name="folder"/>.</summary>
-    public void ExportAllEntries(string folder)
+    /// <param name="overwrite">Whether the person agreed to replace the files already there; if not, nothing is exported when there are any.</param>
+    public void ExportAllEntries(string folder, bool overwrite = false)
     {
         try
         {
-            var (succeeded, failed) = EntryExporter.ExportAll(_service.Entries, folder);
+            var (succeeded, failed) = EntryExporter.ExportAll(_service.Entries, folder, overwrite);
             StatusMessage = failed == 0
                 ? $"{succeeded} entries exported to: {folder}"
                 : $"{succeeded} entries exported, {failed} skipped (error), to: {folder}";
@@ -151,7 +152,7 @@ public sealed partial class MainWindowViewModel
     /// <see cref="ExportAllEntries"/>, just scoped to a chosen set of entries instead of the
     /// whole package.
     /// </summary>
-    public void ExportSelectedEntriesDecoded(IReadOnlyCollection<DBPFEntry> entries, string folder)
+    public void ExportSelectedEntriesDecoded(IReadOnlyCollection<DBPFEntry> entries, string folder, bool overwrite = false)
     {
         if (entries.Count == 0)
         {
@@ -160,7 +161,7 @@ public sealed partial class MainWindowViewModel
 
         try
         {
-            var (succeeded, failed) = EntryExporter.ExportAll(entries, folder);
+            var (succeeded, failed) = EntryExporter.ExportAll(entries, folder, overwrite);
             StatusMessage = failed == 0
                 ? $"{succeeded} decoded entr(y/ies) exported to: {folder}"
                 : $"{succeeded} decoded entr(y/ies) exported, {failed} skipped (error), to: {folder}";
@@ -181,7 +182,7 @@ public sealed partial class MainWindowViewModel
     /// EntryDescriber knows how to summarize come along the same way; entries with no
     /// structured reader still get TGI/type/size rather than a blank file.
     /// </summary>
-    public void ExportSelectedEntriesReadable(IReadOnlyCollection<DBPFEntry> entries, string folder)
+    public void ExportSelectedEntriesReadable(IReadOnlyCollection<DBPFEntry> entries, string folder, bool overwrite = false)
     {
         if (entries.Count == 0)
         {
@@ -190,24 +191,8 @@ public sealed partial class MainWindowViewModel
 
         try
         {
-            var succeeded = 0;
-            var failed = 0;
-
-            foreach (var entry in entries)
-            {
-                try
-                {
-                    var text = EntryDescriber.Describe(entry, PropertyRegistry);
-                    var fileName = EntryExporter.BaseFileName(entry) + ".readable.txt";
-                    File.WriteAllText(Path.Combine(folder, fileName), text);
-                    succeeded++;
-                }
-                catch
-                {
-                    failed++;
-                }
-            }
-
+            var (succeeded, failed) = EntryExporter.ExportAllReadable(
+                entries, folder, entry => EntryDescriber.Describe(entry, PropertyRegistry), overwrite);
             StatusMessage = failed == 0
                 ? $"{succeeded} entr(y/ies) exported as readable text to: {folder}"
                 : $"{succeeded} entr(y/ies) exported as readable text ({failed} skipped due to an error), to: {folder}";
