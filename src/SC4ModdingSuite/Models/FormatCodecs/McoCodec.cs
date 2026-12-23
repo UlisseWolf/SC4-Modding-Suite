@@ -12,6 +12,12 @@ namespace SC4ModdingSuite.Models;
 /// variable-length or "meaning unclear" data the way F1B/HLS have), writing one back is not
 /// a guess: this is the same "pack the same 12 DWORDs back in the same order" every other
 /// fixed-layout format in this app already does.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Reading follows the reference source above; writing has none and
+/// only puts the same 12 numbers back. Not checked on real files.
+/// SAVE is off if it would change an unedited entry (see <see cref="LosslessSave"/>).
+/// </para>
 /// </summary>
 public static class McoCodec
 {

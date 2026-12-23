@@ -8,6 +8,11 @@ namespace SC4ModdingSuite.Models;
 /// Port of Ilive Reader's <c>_ld::DecodeLD</c>/<c>EncodeLD</c> (<c>or_dat/cl_ld.cpp</c>,
 /// ENT_LD 0x6BE74C60, "LDAT - Lot Data") - a fixed 40-byte header, a variable-length lot
 /// name, then a list of required-plugin entries (each its own length-prefixed name).
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// SAVE is off if it would change an unedited entry (see <see cref="LosslessSave"/>).
+/// </para>
 /// </summary>
 public static class LdCodec
 {

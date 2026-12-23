@@ -10,6 +10,10 @@ namespace SC4ModdingSuite.Models;
 /// <c>T21EditWindow.java</c> (see the bundled "jondor-t21-editor-main" source), which this
 /// editor is a from-scratch re-implementation of on top of this app's own Avalonia UI and
 /// csDBPF property model instead of Jondor's Swing/jDBPF stack.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows Jondor's source; not checked on real files.
+/// </para>
 /// </summary>
 public static class T21Constants
 {

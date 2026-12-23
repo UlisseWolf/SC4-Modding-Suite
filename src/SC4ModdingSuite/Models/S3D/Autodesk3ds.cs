@@ -19,6 +19,11 @@ namespace SC4ModdingSuite.Models;
 /// Blender, 3ds Max, and any other standard 3DS-aware tool, which is the actual point of
 /// this feature (get S3D geometry into a real modeling tool and back).
 /// </para>
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the public chunk IDs above; not checked with files of
+/// other programs.
+/// </para>
 /// </summary>
 public static class Autodesk3ds
 {

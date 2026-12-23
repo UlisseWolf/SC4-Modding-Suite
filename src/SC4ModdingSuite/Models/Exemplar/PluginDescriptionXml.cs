@@ -12,6 +12,11 @@ namespace SC4ModdingSuite.Models;
 /// <c>DlgXmlGen::OnGenerate</c> does. Numbers always have a decimal point, whatever the PC's
 /// regional settings, and text is escaped so a name containing "&amp;" or a quote still gives
 /// valid XML.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; the result is not compared with
+/// Ilive Reader's own.
+/// </para>
 /// </summary>
 public static class PluginDescriptionXml
 {

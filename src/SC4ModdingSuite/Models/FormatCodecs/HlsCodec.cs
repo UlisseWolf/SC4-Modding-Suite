@@ -13,6 +13,11 @@ namespace SC4ModdingSuite.Models;
 /// decode. Since the reference implementation doesn't write this format back out either,
 /// this app doesn't fabricate an encoder (see <see cref="KnownFormats"/>'s note on
 /// TLO/LDAT/EFFDIR/MAD).
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// Read-only, so an error here can show a wrong value but not damage a file.
+/// </para>
 /// </summary>
 public static class HlsCodec
 {

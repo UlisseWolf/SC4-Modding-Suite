@@ -15,6 +15,11 @@ namespace SC4ModdingSuite.Models;
 /// name, type/transit/class/two values, then a single Z,X,Y coordinate line).
 ///
 /// Read-only, matching Ilive Reader: <c>_path</c> has no <c>EncodeSC4Path</c>, only decode.
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// Read-only, so an error here can show a wrong value but not damage a file.
+/// </para>
 /// </summary>
 public static class Sc4PathCodec
 {

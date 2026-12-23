@@ -355,6 +355,10 @@ public sealed class S3DModel
 /// via <see cref="S3DWriter"/> without losing materials/animation/props/registration
 /// points - needed for real editing (merge, save) rather than a read-only viewer.
 /// </para>
+///
+/// <para>
+/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// </para>
 /// </summary>
 public static class S3DParser
 {
