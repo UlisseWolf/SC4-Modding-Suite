@@ -25,7 +25,7 @@ public static class EntryDescriber
 
         try
         {
-            entry.Decode();
+            CheckReadable(entry);
         }
         catch (Exception ex)
         {
@@ -65,6 +65,22 @@ public static class EntryDescriber
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Throws if the entry's data can't be read. csDBPF's own <c>Decode()</c> isn't used for the
+    /// Type ID that LTEXT shares with other formats: it throws for every text under 4 bytes, and
+    /// what follows reads the bytes of these entries itself.
+    /// </summary>
+    private static void CheckReadable(DBPFEntry entry)
+    {
+        if (EntryTypeClassifier.IsLtextWavXaType(entry.TGI))
+        {
+            RawEntryBytes.GetDecompressed(entry);
+            return;
+        }
+
+        entry.Decode();
     }
 
     /// <summary>

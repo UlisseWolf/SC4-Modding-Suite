@@ -80,7 +80,7 @@ Pre-built, self-contained binaries (no .NET installation needed) are published o
 |---|---|---|
 | Windows x64 | `SC4ModdingSuite-<version>-windows-x64.zip` | Primary platform. Unzip and run `SC4ModdingSuite.exe`. |
 | Linux x64 | `SC4ModdingSuite-<version>-linux-x64.zip` | Experimental. Unzip and run `./SC4ModdingSuite`. |
-| macOS arm64 | `SC4ModdingSuite-<version>-macos-arm64.zip` | Experimental, Apple Silicon only, unnotarized: see the release notes for first-launch steps. |
+| macOS arm64 | Temporarily not built | GitHub has no machine available for it ([details](https://github.com/orgs/community/discussions/211885)). It can be built from source. |
 
 ## Features
 
@@ -225,6 +225,8 @@ All entries use Group ID `0x5AD10CA3`; audio instances are unique across the fou
 ### LTEXT and translation
 
 - Per-language save, or save for every detected language at once.
+- Texts stored without the standard LTEXT header, common in older plugins, are read and edited
+  like the others.
 - **Poedit `.po` / `.pot`** import and export.
 - **Translation Grid:** every LTEXT string grouped by family with all languages side by
   side, plus one-click **AI-assisted first-draft translation** using your own LLM provider
@@ -293,7 +295,7 @@ build appear to hang.
 
 Run the tests with `dotnet test SC4ModdingSuite.slnx -c Release`.
 
-Continuous integration builds and tests on Windows, macOS and Ubuntu 26.04. Pushing a `vMAJOR.MINOR.PATCH` tag
+Continuous integration builds and tests on Windows and Ubuntu 26.04 (macOS is temporarily off). Pushing a `vMAJOR.MINOR.PATCH` tag
 publishes a stable release with self-contained archives for each platform; every push to
 `master` refreshes a `latest` pre-release.
 

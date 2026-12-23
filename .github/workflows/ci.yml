@@ -17,7 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-26.04]
+        # macOS is off for now: GitHub cancels the job after 15 minutes without a machine.
+        # See https://github.com/orgs/community/discussions/211885
+        os: [windows-latest, ubuntu-26.04]
 
     steps:
       - name: Checkout
