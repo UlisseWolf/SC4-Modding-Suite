@@ -14,7 +14,8 @@ namespace SC4ModdingSuite.Models;
 /// content.
 ///
 /// <para>
-/// Confidence: <b>probable</b>. Follows the reference source above; not checked on real files.
+/// Confidence: <b>probable</b>. Follows the reference source above. Recognising a LEV was checked
+/// on the 71 of the game's Sound.dat; decoding them was not.
 /// SAVE is off if it would change an unedited entry (see <see cref="LosslessSave"/>).
 /// </para>
 /// </summary>
@@ -30,12 +31,12 @@ public static class LevCodec
     /// Loose, content-based check for whether <paramref name="bytes"/> is LEV-shaped -
     /// used to distinguish it from the other formats sharing Type ID 0x2026960B (LTEXT's
     /// own binary layout, RIFF/WAVE, or an unsupported XA codec): LEV content always has a
-    /// '#' section marker, and (being a plain-text tabular format) is otherwise
+    /// table (see <see cref="HasTable"/>), and (being a plain-text tabular format) is otherwise
     /// printable/CRLF/TAB text throughout.
     /// </summary>
     public static bool LooksLikeLev(byte[]? bytes)
     {
-        if (bytes is null || bytes.Length == 0 || Array.IndexOf(bytes, (byte)'#') < 0)
+        if (bytes is null || !HasTable(bytes))
         {
             return false;
         }
@@ -52,6 +53,20 @@ public static class LevCodec
 
         return true;
     }
+
+    /// <summary>
+    /// Whether a line starts with the '#' section marker, as in a LEV table.
+    ///
+    /// <para>
+    /// A '#' alone is not enough: LTEXTs without a header use it for variables, as in "#city#"
+    /// (see <see cref="EntryTypeClassifier.TryDecodeAsHeaderlessText"/>). So the marker must be
+    /// followed by a tab, or come after the "version 7" of the game's own tables. All 71 LEVs of
+    /// the game's Sound.dat start with it, and one of them uses spaces, not tabs.
+    /// </para>
+    /// </summary>
+    public static bool HasTable(ReadOnlySpan<byte> bytes) =>
+        bytes.StartsWith("#\t"u8) || bytes.IndexOf("\n#\t"u8) >= 0
+        || (bytes.StartsWith("version 7"u8) && bytes.IndexOf("\n#"u8) >= 0);
 
     public static bool TryDecode(byte[] input, out LevData data)
     {
