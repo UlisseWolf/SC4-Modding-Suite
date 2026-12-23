@@ -87,6 +87,20 @@ public sealed class DamagedPackageTests
         }
     }
 
+    [Theory]
+    [InlineData(12, 99999u)] // the entry's offset
+    [InlineData(16, 99999u)] // its size
+    [InlineData(12, uint.MaxValue)]
+    public void Data_outside_the_file_is_reported_with_the_names_of_file_and_entry(int field, uint value)
+    {
+        using var folder = new TempFolder();
+        var bytes = Package((Lua, TestPackages.Data(1)), (Model, TestPackages.Data(2)));
+        Put(bytes, bytes.Length - IndexRecordSize + field, value);
+        var error = Assert.Throws<InvalidDataException>(() => DbpfFileReader.Open(Write(folder, bytes)));
+        Assert.Contains("a.dat", error.Message);
+        Assert.Contains("5AD0E817-00000001-00000002", error.Message);
+    }
+
     [Fact]
     public void An_index_outside_the_file_is_reported()
     {

@@ -139,6 +139,53 @@ public sealed class MainWindowViewModelTests
         new byte[] { 5, 0, 0, 0x10 }.Concat(Encoding.Unicode.GetBytes("Hello")).Concat(new byte[100]).ToArray();
 
     [Fact]
+    public void An_entry_that_can_not_be_decompressed_can_be_selected()
+    {
+        using var folder = new TempFolder();
+        var text = TgiFactory.Exact(EntryTypeIds.LtextWavXaLev, 9, 8);
+        var viewModel = Open(folder, (text, LtextWithHello, false), (Lev, SharedTypeTests.Corrupt(), false));
+        viewModel.SelectEntryByTgi(text);
+        viewModel.SelectEntryByTgi(Lev);
+        Assert.False(viewModel.IsLtextEntrySelected || viewModel.ShowLtextEditor);
+        Assert.Empty(viewModel.LtextEditText);
+        Assert.Contains("ERROR", viewModel.SimplePreviewLabel);
+
+        // Work on every text stops and names the entry, instead of leaving it out.
+        const string name = "2026960B-00000007-00000008";
+        viewModel.SaveLtextForLanguageCommand.Execute(null);
+        Assert.Contains(name, viewModel.StatusMessage);
+        Assert.False(viewModel.CanOpenLtextTranslationGrid());
+        viewModel.ExportLtextPoedit(folder.File("a.po"));
+        Assert.StartsWith("Error", viewModel.StatusMessage);
+        Assert.False(File.Exists(folder.File("a.po")));
+    }
+
+    [Fact]
+    public void Reorient_leaves_the_directory_alone()
+    {
+        using var folder = new TempFolder();
+        var viewModel = Open(folder, (View(0), ModelAt(0), true), (View(1), ModelAt(1), true));
+        Assert.Equal(3, viewModel.Service.Entries.Count);
+        var dialog = new S3DReorientDialogViewModel(viewModel, viewModel.Service.Entries);
+        dialog.ReorientCommand.Execute(null);
+        Assert.StartsWith("Reassigned content across 2", dialog.StatusMessage);
+        Assert.Equal(1, XOf(viewModel, View(0)));
+        Assert.Equal(0, XOf(viewModel, View(1)));
+    }
+
+    [Fact]
+    public void Group_patch_leaves_the_directory_alone()
+    {
+        using var folder = new TempFolder();
+        var viewModel = Open(folder, (TgiFactory.Exact(EntryTypeIds.Lua, 1, 1), TestPackages.Data(1), true));
+        Assert.Equal(2, viewModel.Service.Entries.Count);
+        var dialog = new GroupPatchDialogViewModel(viewModel, viewModel.Service.Entries) { NewGroupHex = "9" };
+        dialog.ApplyCommand.Execute(null);
+        Assert.StartsWith("Patched Group ID on 1 entry", dialog.StatusMessage);
+        TestPackages.AssertHolds(viewModel.Service.CurrentFile!, (TgiFactory.Exact(EntryTypeIds.Lua, 9, 1), TestPackages.Data(1)));
+    }
+
+    [Fact]
     public void Options_that_can_not_be_saved_are_reported()
     {
         // A folder with the name of the options file makes writing it fail on every system.

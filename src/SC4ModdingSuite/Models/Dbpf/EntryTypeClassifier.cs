@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text;
 using csDBPF;
 
@@ -79,7 +82,11 @@ public static class EntryTypeClassifier
     /// </summary>
     public static bool IsLtext(DBPFEntry entry) => ReadLtext(entry) is not null;
 
-    /// <summary>The entry's text, or null if it isn't an LTEXT (see <see cref="IsLtext"/>).</summary>
+    /// <summary>
+    /// The entry's text, or null if it isn't an LTEXT (see <see cref="IsLtext"/>). Also null if
+    /// its data can't be decompressed: this is asked while the window is being drawn, where an
+    /// error would close the application. The preview then reads the data and reports the error.
+    /// </summary>
     public static string? ReadLtext(DBPFEntry entry)
     {
         if (!IsLtextWavXaType(entry.TGI))
@@ -87,8 +94,39 @@ public static class EntryTypeClassifier
             return null;
         }
 
-        var bytes = RawEntryBytes.GetDecompressed(entry);
+        byte[]? bytes;
+        try
+        {
+            bytes = RawEntryBytes.GetDecompressed(entry);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
         return LooksLikeRiffWav(bytes) ? null : TryDecodeAsLtext(bytes);
+    }
+
+    /// <summary>
+    /// For work on every LTEXT of a package, where one left out without a word would be missing
+    /// from the result: stops if an entry of this Type ID can't be decompressed.
+    /// </summary>
+    /// <exception cref="InvalidDataException">Names the damaged entry.</exception>
+    public static void ThrowIfAnyIsDamaged(IEnumerable<DBPFEntry> entries)
+    {
+        foreach (var entry in entries.Where(e => IsLtextWavXaType(e.TGI)))
+        {
+            try
+            {
+                RawEntryBytes.GetDecompressed(entry);
+            }
+            catch (Exception ex)
+            {
+                var tgi = entry.TGI;
+                throw new InvalidDataException(
+                    $"entry {tgi.TypeID:X8}-{tgi.GroupID:X8}-{tgi.InstanceID:X8} is damaged and can't be decompressed.", ex);
+            }
+        }
     }
 
     /// <summary>

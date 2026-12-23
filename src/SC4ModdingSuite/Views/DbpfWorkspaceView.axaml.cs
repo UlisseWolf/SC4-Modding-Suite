@@ -93,6 +93,11 @@ public partial class DbpfWorkspaceView : UserControl
     /// <summary>"TRANSLATIONS..." - opens the LTEXT Translation Grid (see LtextTranslationDialog).</summary>
     private async void OnShowLtextTranslationGridClick(object? sender, RoutedEventArgs e)
     {
+        if (!ViewModel.CanOpenLtextTranslationGrid())
+        {
+            return;
+        }
+
         var dialog = new LtextTranslationDialog(ViewModel);
         await dialog.ShowDialog(OwnerWindow);
     }

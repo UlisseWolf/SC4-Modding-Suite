@@ -38,7 +38,10 @@ public sealed class S3DReorientDialogViewModel : ViewModelBase
         // Stable, deterministic order - ascending Instance ID, which is how BAT-exported
         // rotation variants are conventionally numbered in practice (see this class's own
         // remarks on why this app doesn't assume a specific bit-level encoding beyond that).
-        _edit = new RepeatableEntryEdit(document.Service, entries.OrderBy(e => e.TGI.InstanceID));
+        // Without the Directory, which "select all" includes and which can't be changed.
+        _edit = new RepeatableEntryEdit(
+            document.Service,
+            entries.Where(e => !e.TGI.IsExactly(DbpfWriter.DirectoryTgi)).OrderBy(e => e.TGI.InstanceID));
 
         var nonS3D = _edit.Originals.Count(e => e.TGI.TypeID != EntryTypeIds.S3D);
         StatusMessage = nonS3D > 0

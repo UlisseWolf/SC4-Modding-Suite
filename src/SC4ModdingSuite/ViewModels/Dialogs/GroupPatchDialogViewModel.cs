@@ -29,11 +29,12 @@ public sealed class GroupPatchDialogViewModel : ViewModelBase
     public GroupPatchDialogViewModel(MainWindowViewModel document, IReadOnlyList<DBPFEntry> targetEntries)
     {
         _document = document;
-        _edit = new RepeatableEntryEdit(document.Service, targetEntries);
+        // The Directory has a fixed TGI and is written again at every save.
+        _edit = new RepeatableEntryEdit(document.Service, targetEntries.Where(e => !e.TGI.IsExactly(DbpfWriter.DirectoryTgi)));
 
         // Only the group the entries already share is worth suggesting. Zero is a real group,
         // not "none", so it isn't offered as a default.
-        var groups = targetEntries.Select(e => e.TGI.GroupID).Distinct().ToList();
+        var groups = _edit.Originals.Select(e => e.TGI.GroupID).Distinct().ToList();
         _newGroupHex = groups.Count == 1 ? $"0x{groups[0]:X8}" : string.Empty;
         ApplyCommand = new RelayCommand(_ => Apply(), _ => TargetCount > 0);
     }
