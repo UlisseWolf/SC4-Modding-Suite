@@ -7,8 +7,8 @@
       is the *data* half - it parses a Themes/<key>.toml color palette file (via
       Models/ThemeDefinitionParser.cs) and fills in these same "ThemeXxx" resource keys on
       Application.Resources before adding this stylesheet to Application.Styles, so switching
-      themes at runtime is just re-pointing these resource values - no XAML reload needed,
-      and anyone can add a new theme by dropping a new .toml file in Themes/, no C#/XAML
+      themes at runtime is just re-pointing these resource values and choosing FluentTheme's
+      light or dark variant (ThemeService.VariantFor) - no XAML reload needed, and anyone can add a new theme by dropping a new .toml file in Themes/, no C#/XAML
       changes required.
 
       This stylesheet is only added to Application.Styles when a non-"default" theme is
