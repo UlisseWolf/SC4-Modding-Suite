@@ -168,6 +168,48 @@ public sealed class UiEditorTests
     }
 
     [Fact]
+    public void Every_drag_is_a_step_and_arrow_keys_pressed_together_are_one()
+    {
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder);
+        var label = Label(viewModel);
+        viewModel.SelectUiNodeCommand.Execute(label);
+
+        viewModel.ResizeUiNode(label, UiBoxEdges.Right, 5, 0);
+        viewModel.ResizeUiNode(label, UiBoxEdges.Right, 5, 0);
+        viewModel.MoveUiNode(label, 20, 90);
+        viewModel.MoveUiNode(label, 30, 90);
+        foreach (var left in new[] { 31, 32, 33 })
+        {
+            viewModel.MoveUiNode(label, left, 90, isKeyboard: true);
+        }
+
+        foreach (var expected in new[] { (30, 90, 55, 20), (20, 90, 55, 20), (5, 80, 55, 20), (5, 80, 50, 20), (5, 80, 45, 20) })
+        {
+            viewModel.UndoUiCommand.Execute(null);
+            Assert.Equal(expected, BoxOf(viewModel, label));
+        }
+
+        Assert.False(viewModel.UndoUiCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Undo_refreshes_every_text_of_a_tree_row()
+    {
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder);
+        viewModel.SelectUiNodeCommand.Execute(Label(viewModel));
+        Property(viewModel, "iid").Value = "IGZWinBtn";
+        var told = new List<string?>();
+        viewModel.SelectedUiNode!.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        viewModel.UndoUiCommand.Execute(null);
+
+        Assert.Contains(nameof(UiLegacyNodeViewModel.Name), told);
+        Assert.Contains(nameof(UiLegacyNodeViewModel.Iid), told);
+    }
+
+    [Fact]
     public void Undo_and_redo_keep_the_selection_and_show_the_values()
     {
         using var folder = new TempFolder();

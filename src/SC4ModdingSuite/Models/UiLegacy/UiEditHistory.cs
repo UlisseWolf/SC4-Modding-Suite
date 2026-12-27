@@ -52,6 +52,15 @@ public sealed class UiEditHistory
 
         var continuesLastEdit = property is not null && property == _lastProperty
             && milliseconds - _lastTime < SameEditMilliseconds;
+        if (continuesLastEdit && _undo[^1].Matches(_root))
+        {
+            // The value is back to what it was before this edit: there is nothing to undo.
+            _current = _undo[^1];
+            _undo.RemoveAt(_undo.Count - 1);
+            StartNewStep();
+            return;
+        }
+
         if (!continuesLastEdit)
         {
             _undo.Add(_current);
@@ -66,6 +75,9 @@ public sealed class UiEditHistory
         _lastProperty = property;
         _lastTime = milliseconds;
     }
+
+    /// <summary>The next edit is a step of its own, even if it quickly follows another one of the same property.</summary>
+    public void StartNewStep() => _lastProperty = null;
 
     /// <summary>Goes back one step; false if there is none.</summary>
     public bool Undo() => Step(_undo, _redo);
@@ -84,7 +96,7 @@ public sealed class UiEditHistory
         _current = from[^1];
         from.RemoveAt(from.Count - 1);
         _current.Restore();
-        _lastProperty = null;
+        StartNewStep();
         return true;
     }
 

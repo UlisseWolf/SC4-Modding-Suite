@@ -73,7 +73,7 @@ public sealed partial class MainWindowViewModel
                 continue;
             }
 
-            rows[i].RefreshName();
+            rows[i].RefreshLabels();
             SyncUiTree(rows[i].Children, nodes[i].Children);
         }
     }

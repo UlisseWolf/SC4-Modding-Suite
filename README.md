@@ -239,7 +239,7 @@ string), an *All Elements* spreadsheet view, and *add child from template*, whic
 correctly authored node of the same type from your open package or Plugins folder. Rectangles
 are edited as left, top, width and height; the file keeps its own left, top, right and bottom.
 In the preview, drag a box to move it, or an edge or corner of the selected one to resize it.
-**UNDO** and **REDO** cover every edit since the layout was opened or saved into its entry.
+**UNDO** and **REDO** cover the last 100 edits since the layout was opened or saved into its entry.
 
 ### Lua editor and recorder
 

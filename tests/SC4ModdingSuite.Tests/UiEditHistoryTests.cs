@@ -124,6 +124,42 @@ public sealed class UiEditHistoryTests
     }
 
     [Fact]
+    public void A_new_step_can_be_asked_for()
+    {
+        var history = new UiEditHistory(_root);
+        var area = Dialog.Properties[1];
+        foreach (var left in new[] { 1, 2 })
+        {
+            history.StartNewStep();
+            area.RectLeft = left;
+            history.Record(area, Now);
+        }
+
+        history.Undo();
+        Assert.Equal(1, area.RectLeft);
+        Assert.True(history.CanUndo);
+    }
+
+    /// <summary>For example a check box clicked twice: UNDO must not be a button that does nothing.</summary>
+    [Fact]
+    public void A_value_put_back_at_once_leaves_no_step()
+    {
+        var history = new UiEditHistory(_root);
+        var area = Dialog.Properties[1];
+        foreach (var left in new[] { 5, 0 })
+        {
+            area.RectLeft = left;
+            history.Record(area, Now);
+        }
+
+        Assert.False(history.CanUndo);
+        area.RectLeft = 7;
+        history.Record(area, Now);
+        history.Undo();
+        Assert.Equal(0, area.RectLeft);
+    }
+
+    [Fact]
     public void Edits_of_different_properties_are_different_steps()
     {
         var history = new UiEditHistory(_root);

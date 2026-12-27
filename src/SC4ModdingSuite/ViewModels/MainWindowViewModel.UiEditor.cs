@@ -38,9 +38,9 @@ public sealed partial class MainWindowViewModel
         SelectUiNodeCommand = new RelayCommand(param => SelectedUiNode = param is UiLegacyNode node ? FindUiNodeViewModel(node) : null);
         MoveUiNodeCommand = new RelayCommand(param =>
         {
-            if (param is ValueTuple<UiLegacyNode, int, int> move)
+            if (param is UiPreviewControl.MoveRequest move)
             {
-                MoveUiNode(move.Item1, move.Item2, move.Item3);
+                MoveUiNode(move.Node, move.Left, move.Top, move.IsKeyboard);
             }
         });
         ResizeUiNodeCommand = new RelayCommand(param =>
@@ -652,8 +652,14 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>Called from UiPreviewControl when a box is dragged - writes the new position straight back into that node's "area" prop, live (Ilive Reader's own preview is read-only; this adds real drag-to-reposition on top).</summary>
-    public void MoveUiNode(UiLegacyNode node, int newLeft, int newTop)
+    /// <param name="isKeyboard">Moved by an arrow key: a key held down is one step for UNDO, while every drag is its own.</param>
+    public void MoveUiNode(UiLegacyNode node, int newLeft, int newTop, bool isKeyboard = false)
     {
+        if (!isKeyboard)
+        {
+            _uiHistory?.StartNewStep();
+        }
+
         var area = ParseRect(node.GetProp("area"));
         var width = area.Width;
         var height = area.Height;
@@ -675,6 +681,10 @@ public sealed partial class MainWindowViewModel
         }
 
         RefreshUiPreview();
+        if (!isKeyboard)
+        {
+            _uiHistory?.StartNewStep();
+        }
     }
 
     /// <summary>
@@ -684,10 +694,12 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     public void ResizeUiNode(UiLegacyNode node, UiBoxEdges edges, int deltaX, int deltaY)
     {
+        _uiHistory?.StartNewStep();
         var (left, top, right, bottom) = UiValueFormat.ParseRect(node.GetProp("area"));
         var area = UiBoxResize.Drag(new UiRect(left, top, right, bottom), edges, deltaX, deltaY);
         node.SetProp("area", UiValueFormat.FormatRect(area.Left, area.Top, area.Right, area.Bottom));
         RefreshUiPreview();
+        _uiHistory?.StartNewStep();
     }
 
     /// <summary>Re-encodes the whole tree (Ilive Reader's CUIParse::Encode) and writes it back into the selected entry - the UI Editor's Save().</summary>
