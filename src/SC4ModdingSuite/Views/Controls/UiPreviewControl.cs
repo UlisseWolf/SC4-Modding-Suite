@@ -211,7 +211,9 @@ public sealed class UiPreviewControl : Control
     {
         base.OnPointerPressed(e);
         var pos = e.GetPosition(this);
-        _resizedEdges = SelectedEdgesAt(pos);
+        _resizedEdges = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed ? SelectedEdgesAt(pos) : UiBoxEdges.None;
+        // The control is as large as its boxes: enlarging the outermost one draws outside it.
+        ClipToBounds = _resizedEdges == UiBoxEdges.None;
         _resizeDelta = default;
         _dragging = _resizedEdges == UiBoxEdges.None ? HitTest(pos) : SelectedBox();
         _dragStartPointer = pos;
@@ -318,6 +320,7 @@ public sealed class UiPreviewControl : Control
         _dragging = null;
         _dragged = false;
         _resizedEdges = UiBoxEdges.None;
+        ClipToBounds = true;
         InvalidateVisual();
     }
 
