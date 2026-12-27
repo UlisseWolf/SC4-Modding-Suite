@@ -81,6 +81,21 @@ public partial class HexCompareDialog : Window
             : $"Sizes differ: {dataA.Length:N0} vs {dataB.Length:N0} bytes ({byteDiffs:N0} byte position(s) flagged).";
     }
 
+    /// <summary>A differing byte is bold as well, because not everyone can tell the colours apart.</summary>
+    private static Run ByteRun(string text, bool differs)
+    {
+        var run = new Run(text);
+        if (differs)
+        {
+            run.Foreground = ThemeBrush("ThemeDangerForeground");
+            run.FontWeight = FontWeight.Bold;
+        }
+
+        return run;
+    }
+
+    private static IBrush? ThemeBrush(string key) => Application.Current?.FindResource(key) as IBrush;
+
     private static Control BuildRow(byte[] data, int offset, bool[] diffMask)
     {
         var text = new TextBlock
@@ -91,7 +106,7 @@ public partial class HexCompareDialog : Window
         };
 
         text.Inlines ??= new InlineCollection();
-        text.Inlines.Add(new Run($"{offset:X8}  ") { Foreground = Brushes.Gray });
+        text.Inlines.Add(new Run($"{offset:X8}  ") { Foreground = ThemeBrush("ThemeStatusForeground") });
 
         var count = Math.Min(BytesPerRow, Math.Max(0, data.Length - offset));
 
@@ -101,7 +116,7 @@ public partial class HexCompareDialog : Window
             {
                 var idx = offset + i;
                 var differs = idx < diffMask.Length && diffMask[idx];
-                text.Inlines.Add(new Run($"{data[idx]:X2} ") { Foreground = differs ? Brushes.OrangeRed : null });
+                text.Inlines.Add(ByteRun($"{data[idx]:X2} ", differs));
             }
             else
             {
@@ -121,7 +136,7 @@ public partial class HexCompareDialog : Window
             var b = data[idx];
             var ch = b is >= 0x20 and < 0x7F ? (char)b : '.';
             var differs = idx < diffMask.Length && diffMask[idx];
-            text.Inlines.Add(new Run(ch.ToString()) { Foreground = differs ? Brushes.OrangeRed : null });
+            text.Inlines.Add(ByteRun(ch.ToString(), differs));
         }
 
         return text;

@@ -42,7 +42,7 @@ public sealed class ThemeContrastTests
                 ("selected text", t.SelectionForeground, t.SelectionBackground),
                 ("selected row", ThemeService.SelectedRowText(t), t.ListBoxItemSelectedBackground),
                 ("header", t.HeaderForeground, t.HeaderBackground),
-                ("unselected tab", t.WindowForeground, t.HeaderBackground),
+                ("tab under the mouse", t.HeaderForeground, t.WindowBackground),
                 ("status on window", t.StatusForeground, t.WindowBackground),
                 ("status on list", t.StatusForeground, t.ListBoxBackground),
                 ("danger on window", t.DangerForeground, t.WindowBackground),

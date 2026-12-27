@@ -49,8 +49,16 @@ public sealed class ThemeService
         "SystemControlHighlightListAccentLowBrush", "SystemControlHighlightListAccentMediumBrush", "SystemControlHighlightListAccentHighBrush",
         "ComboBoxItemBackgroundSelected", "ComboBoxItemBackgroundSelectedPointerOver", "ComboBoxItemBackgroundSelectedPressed",
         "TreeViewItemBackgroundSelected", "TreeViewItemBackgroundSelectedPointerOver", "TreeViewItemBackgroundSelectedPressed",
+        // Without these the selected tab loses its colour under the mouse, but not its text's.
+        "TabItemHeaderBackgroundSelectedPointerOver", "TabItemHeaderBackgroundSelectedPressed",
         "DataGridRowSelectedBackgroundBrush", "DataGridRowSelectedHoveredBackgroundBrush",
         "DataGridRowSelectedUnfocusedBackgroundBrush", "DataGridRowSelectedHoveredUnfocusedBackgroundBrush",
+    };
+
+    /// <summary>The title of the selected tab, where it is a plain text.</summary>
+    private static readonly string[] SelectedTabTexts =
+    {
+        "TabItemHeaderForegroundSelectedPointerOver", "TabItemHeaderForegroundSelectedPressed",
     };
 
     /// <summary>The DataGrid draws its colours half transparent, which would make them another colour.</summary>
@@ -72,7 +80,7 @@ public sealed class ThemeService
     public ThemeService()
     {
         _folder = Path.Combine(AppDataFolder.Root, "Themes");
-        ThemeFileCorrections.Apply(_folder);
+        ThemeFileCorrections.Apply(_folder); // first: a new copy needs no correction
         EmbeddedResourceSeeder.SeedFolder(_folder, "Themes");
     }
 
@@ -147,6 +155,11 @@ public sealed class ThemeService
             SetBrush(app, name, def.ListBoxItemSelectedBackground);
         }
 
+        foreach (var name in SelectedTabTexts)
+        {
+            SetBrush(app, name, SelectedRowText(def));
+        }
+
         foreach (var name in SelectedRowOpacities)
         {
             app.Resources[name] = 1.0;
@@ -181,7 +194,7 @@ public sealed class ThemeService
 
     /// <summary>
     /// The text colour of a selected row: the theme's own, or its normal text if that can be read
-    /// there, or else black or white. Themes people made before the key existed get a readable one.
+    /// there, or else black or white. So a personal theme is readable without choosing one.
     /// </summary>
     public static string SelectedRowText(ThemeDefinition theme)
     {
