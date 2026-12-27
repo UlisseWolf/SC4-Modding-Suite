@@ -81,7 +81,7 @@ public partial class HexCompareDialog : Window
             : $"Sizes differ: {dataA.Length:N0} vs {dataB.Length:N0} bytes ({byteDiffs:N0} byte position(s) flagged).";
     }
 
-    /// <summary>A differing byte is bold as well, because not everyone can tell the colours apart.</summary>
+    /// <summary>A differing byte is bold and underlined as well, because not everyone can tell the colours apart.</summary>
     private static Run ByteRun(string text, bool differs)
     {
         var run = new Run(text);
@@ -89,6 +89,7 @@ public partial class HexCompareDialog : Window
         {
             run.Foreground = ThemeBrush("ThemeDangerForeground");
             run.FontWeight = FontWeight.Bold;
+            run.TextDecorations = TextDecorations.Underline;
         }
 
         return run;

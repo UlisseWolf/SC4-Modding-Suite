@@ -59,6 +59,28 @@ public sealed class ThemeContrastTests
         Assert.Empty(unreadable);
     }
 
+    /// <summary>What the corrections themselves do is in <see cref="ThemeFileCorrectionsTests"/>.</summary>
+    [Fact]
+    public void Starting_the_application_corrects_the_copies_people_already_have()
+    {
+        var root = AppDataFolder.Root;
+        using var folder = new TempFolder();
+        AppDataFolder.Root = folder.Path;
+        try
+        {
+            var path = Path.Combine(Directory.CreateDirectory(folder.File("Themes")).FullName, "windows95.toml");
+            File.WriteAllText(path, "status_foreground = \"#006600\"\n");
+
+            _ = new ThemeService();
+
+            Assert.Equal("#005000", ThemeDefinitionParser.Parse("windows95", File.ReadAllText(path)).StatusForeground);
+        }
+        finally
+        {
+            AppDataFolder.Root = root;
+        }
+    }
+
     [Theory]
     // The palette's own text, when it can be read there...
     [InlineData(null, "#000000", "#B4CDEF", "#000000")]
