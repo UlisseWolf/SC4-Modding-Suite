@@ -75,17 +75,18 @@ public sealed class EntryItemViewModel : ViewModelBase
         GroupHex = $"0x{tgi.GroupID:X8}";
         InstanceHex = $"0x{tgi.InstanceID:X8}";
 
-        // Trust csDBPF's own TGI.GetEntryType()/GetEntryDetail() for everything,
-        // including Type ID 0x00000000 - that is the legitimate, documented Type ID for
-        // SC4 "UI" entries (csDBPF's own DBPFTGI.UI / DBPFEntryUI), not a "blank/unknown"
-        // marker. An earlier version of this app incorrectly force-labeled it "Unknown".
+        // Trust csDBPF's own TGI.GetEntryType()/GetEntryDetail() where it has a name; the other
+        // types, such as TRK, are in KnownFormats. Type ID 0x00000000 is the legitimate,
+        // documented Type ID for SC4 "UI" entries (csDBPF's own DBPFTGI.UI / DBPFEntryUI), not
+        // a "blank/unknown" marker. An earlier version of this app incorrectly force-labeled
+        // it "Unknown".
         var detail = tgi.GetEntryDetail();
         var general = tgi.GetEntryType();
-        EntryType = RadioStationPack.TryGetTypeName(tgi.TypeID) is { } radioType
-            ? radioType
-            : string.IsNullOrEmpty(detail) ? general : $"{general} / {detail}";
+        EntryType = RadioStationPack.TryGetTypeName(tgi.TypeID)
+            ?? KnownFormats.TryGetNameMissingInCsDbpf(tgi)
+            ?? (string.IsNullOrEmpty(detail) ? general : $"{general} / {detail}");
 
-        SizeBytes = Entry.GetSize();
+        SizeBytes = StoredEntrySize.Of(Entry);
         IsCompressed = Entry.IsCompressed;
         CompressionLabel = IsCompressed ? "compresso (QFS)" : "non compresso";
     }

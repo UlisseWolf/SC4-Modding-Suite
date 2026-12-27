@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using csDBPF;
 
 namespace SC4ModdingSuite.Models;
 
@@ -38,6 +39,8 @@ public static class KnownFormats
 {
     private static readonly Dictionary<uint, string> Names = new()
     {
+        // csDBPF names a UI layout only in Group 96A006B0. Same short name as csDBPF's.
+        [EntryTypeIds.Ui] = "UI",
         [EntryTypeIds.Track] = "TRK - Track Definition",
         [EntryTypeIds.TrackSecondary] = "TRK - Track Definition (secondary)",
         [EntryTypeIds.TrackLogic] = "TLO - Track Logic Object",
@@ -63,5 +66,19 @@ public static class KnownFormats
         [RadioStationPack.TypeStationName] = "SC4Radio - Station name",
     };
 
+    /// <summary>What csDBPF's <c>GetEntryType()</c> answers for a type it doesn't know.</summary>
+    private const string CsDbpfUnknownType = "BLANK";
+
     public static string? TryGetName(uint typeId) => Names.GetValueOrDefault(typeId);
+
+    /// <summary>
+    /// This app's name for a type csDBPF has none for, or null if csDBPF names it or nobody
+    /// does. csDBPF calls TRK, HLS, TLO, LUA, RUL and others "BLANK / BLANKTGI", as if they
+    /// were not recognized. Checked with the committed csDBPF.dll.
+    /// </summary>
+    public static string? TryGetNameMissingInCsDbpf(TGI tgi) =>
+        tgi.GetEntryType() == CsDbpfUnknownType ? TryGetName(tgi.TypeID) : null;
+
+    /// <summary>The entry's general type name: csDBPF's, or this app's where csDBPF has none.</summary>
+    public static string GetTypeName(TGI tgi) => TryGetNameMissingInCsDbpf(tgi) ?? tgi.GetEntryType();
 }

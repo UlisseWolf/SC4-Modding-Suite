@@ -1,4 +1,5 @@
 using csDBPF;
+using SC4ModdingSuite.Models;
 
 namespace SC4ModdingSuite.ViewModels;
 
@@ -30,7 +31,7 @@ public sealed class DirectoryRowViewModel
 
     public string ActualSizeText => ActualEntry is null
         ? "(missing)"
-        : $"{ActualEntry.GetSize():N0} B ({(ActualEntry.IsCompressed ? "compressed" : "uncompressed")})";
+        : $"{StoredEntrySize.Of(ActualEntry):N0} B ({(ActualEntry.IsCompressed ? "compressed" : "uncompressed")})";
 
     public string StatusText => Status switch
     {

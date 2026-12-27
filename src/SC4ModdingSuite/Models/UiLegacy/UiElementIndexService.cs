@@ -353,8 +353,8 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
                     {
                         GroupId = e.TGI.GroupID,
                         InstanceId = e.TGI.InstanceID,
-                        EntryType = e.TGI.GetEntryType(),
-                        SizeBytes = e.GetSize(),
+                        EntryType = KnownFormats.GetTypeName(e.TGI),
+                        SizeBytes = StoredEntrySize.Of(e),
                     })
                     .ToList(),
 
@@ -432,8 +432,10 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
     /// <summary>
     /// Raise this when files start to be read differently, so what older versions cached is
     /// read again. 1: a zero Group or Instance stays zero; older caches hold random numbers.
+    /// 2: uncompressed entries have their size and every UI layout its name; older caches hold
+    /// 0 and "BLANK".
     /// </summary>
-    private const int CurrentReaderVersion = 1;
+    private const int CurrentReaderVersion = 2;
 
     private sealed class CachedFileEntry
     {

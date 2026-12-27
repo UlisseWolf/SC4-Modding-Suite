@@ -311,8 +311,8 @@ public sealed partial class MainWindowViewModel
     {
         FilePath = path,
         Tgi = entry.TGI,
-        EntryType = entry.TGI.GetEntryType(),
-        SizeBytes = entry.GetSize(),
+        EntryType = KnownFormats.GetTypeName(entry.TGI),
+        SizeBytes = StoredEntrySize.Of(entry),
     };
 
     private static byte[]? ParseHexPattern(string text)
@@ -384,7 +384,7 @@ public sealed partial class MainWindowViewModel
         var scan = ScanPackages(wholeFolder: true, (_, entry) =>
         {
             totalEntries++;
-            var label = entry.TGI.GetEntryType();
+            var label = KnownFormats.GetTypeName(entry.TGI);
             byType[label] = byType.GetValueOrDefault(label) + 1;
         });
 

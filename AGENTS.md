@@ -98,6 +98,7 @@ header comment explains the defect.
 | `DBPFFile.GetEntry()`, `RemoveEntry()`, `UpdateEntry()`, `AddOrUpdateEntry()` | `DbpfFileFixes` |
 | `DBPFEntryEXMP.Encode()` | `ExemplarEncodeWorkaround.Encode` |
 | `DBPFEntryEXMP.ParentCohort` (never read from the file) | `ExemplarBinaryParser` |
+| `DBPFEntry.GetSize()` (0 for every uncompressed entry read from a file) | `StoredEntrySize.Of` |
 | `DBPFPropertyString.GetData(int)` | `GetTypedData()` |
 | `new TGI(type, group, instance)` (a zero Group or Instance becomes random) | `TgiFactory.Exact` |
 | `TGI.Matches()` (a zero matches anything, and every UI entry has Type 0) | `IsExactly()` |
