@@ -79,6 +79,8 @@ a hex+ASCII dump.
 - Rectangles (`area`, `imagerect`, ...) are stored as `(left,top,right,bottom)` and edited as
   left, top, width and height, like in Ilive Reader: left and top move the box, width and height
   resize it. The "ALL ELEMENTS" view shows the stored text.
+- In the preview, dragging an edge or a corner of the selected box resizes it (`UiBoxResize`);
+  dragging anywhere else moves a box. The size is written when the button is released.
 
 **LTEXT editor**
 - Per-language save, "save for every detected language at once", and Poedit `.po`/`.pot`

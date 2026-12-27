@@ -42,6 +42,13 @@ public sealed partial class MainWindowViewModel
                 MoveUiNode(move.Item1, move.Item2, move.Item3);
             }
         });
+        ResizeUiNodeCommand = new RelayCommand(param =>
+        {
+            if (param is UiPreviewControl.ResizeRequest resize)
+            {
+                ResizeUiNode(resize.Node, resize.Edges, resize.DeltaX, resize.DeltaY);
+            }
+        });
     }
 
     // ---------------------------------------------------------------
@@ -155,6 +162,7 @@ public sealed partial class MainWindowViewModel
     public RelayCommand SaveUiEditorCommand { get; private set; } = null!;
     public RelayCommand SelectUiNodeCommand { get; private set; } = null!;
     public RelayCommand MoveUiNodeCommand { get; private set; } = null!;
+    public RelayCommand ResizeUiNodeCommand { get; private set; } = null!;
 
     // ---------------------------------------------------------------
     // UI Finder: jumps to any UI element (TGI Type 0x00000000) found by the shared,
@@ -661,6 +669,19 @@ public sealed partial class MainWindowViewModel
             RefreshUiProperties();
         }
 
+        RefreshUiPreview();
+    }
+
+    /// <summary>
+    /// Called from UiPreviewControl when an edge of the selected box is dragged. It gets the
+    /// distance and not a position, because the preview's coordinates are not the file's: there
+    /// an area is relative to the parent (see <see cref="ShowPreviewBoxes"/>).
+    /// </summary>
+    public void ResizeUiNode(UiLegacyNode node, UiBoxEdges edges, int deltaX, int deltaY)
+    {
+        var (left, top, right, bottom) = UiValueFormat.ParseRect(node.GetProp("area"));
+        var area = UiBoxResize.Drag(new UiRect(left, top, right, bottom), edges, deltaX, deltaY);
+        node.SetProp("area", UiValueFormat.FormatRect(area.Left, area.Top, area.Right, area.Bottom));
         RefreshUiPreview();
     }
 

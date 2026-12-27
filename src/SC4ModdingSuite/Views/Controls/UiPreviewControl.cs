@@ -20,6 +20,7 @@ namespace SC4ModdingSuite.Views;
 /// as a filled/outlined rect with its caption; click selects the node (same node the Lot
 /// Grid Editor pattern uses - selection drives the Prop/Value grid), drag moves it and
 /// writes the new position straight back into that node's "area" prop via MoveCommand.
+/// Dragging an edge or a corner of the selected box resizes it, via ResizeCommand.
 /// </summary>
 public sealed class UiPreviewControl : Control
 {
@@ -61,6 +62,19 @@ public sealed class UiPreviewControl : Control
         set => SetValue(MoveCommandProperty, value);
     }
 
+    /// <summary>The selected node's box was resized: the edges that were dragged, and how far.</summary>
+    public sealed record ResizeRequest(UiLegacyNode Node, UiBoxEdges Edges, int DeltaX, int DeltaY);
+
+    /// <summary>Executed with a <see cref="ResizeRequest"/> once an edge of the selected box has been dragged.</summary>
+    public static readonly StyledProperty<ICommand?> ResizeCommandProperty =
+        AvaloniaProperty.Register<UiPreviewControl, ICommand?>(nameof(ResizeCommand));
+
+    public ICommand? ResizeCommand
+    {
+        get => GetValue(ResizeCommandProperty);
+        set => SetValue(ResizeCommandProperty, value);
+    }
+
     /// <summary>
     /// The currently-selected node (bound from MainWindowViewModel.SelectedUiNode.Node) -
     /// drawn with a distinct highlighted box + corner handles (see <see cref="Render"/>),
@@ -82,6 +96,10 @@ public sealed class UiPreviewControl : Control
     private AvPoint _dragStartPointer;
     private PixelRect _dragStartArea;
     private bool _dragged;
+
+    /// <summary>The edges of the selected box being dragged; None while a box is moved instead.</summary>
+    private UiBoxEdges _resizedEdges;
+    private AvPoint _resizeDelta;
 
     static UiPreviewControl()
     {
@@ -193,7 +211,9 @@ public sealed class UiPreviewControl : Control
     {
         base.OnPointerPressed(e);
         var pos = e.GetPosition(this);
-        _dragging = HitTest(pos);
+        _resizedEdges = SelectedEdgesAt(pos);
+        _resizeDelta = default;
+        _dragging = _resizedEdges == UiBoxEdges.None ? HitTest(pos) : SelectedBox();
         _dragStartPointer = pos;
         _dragStartArea = _dragging?.Area ?? default;
         _dragged = false;
@@ -211,18 +231,20 @@ public sealed class UiPreviewControl : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        var pos = e.GetPosition(this);
         if (_dragging is null)
         {
+            Cursor = CursorFor(SelectedEdgesAt(pos));
             return;
         }
 
-        var pos = e.GetPosition(this);
         var delta = pos - _dragStartPointer;
         if (Math.Abs(delta.X) > 1 || Math.Abs(delta.Y) > 1)
         {
             _dragged = true;
         }
 
+        _resizeDelta = delta;
         InvalidateVisual();
     }
 
@@ -230,9 +252,23 @@ public sealed class UiPreviewControl : Control
     {
         base.OnPointerReleased(e);
 
+        if (_resizedEdges != UiBoxEdges.None && !_dragged)
+        {
+            // A click on an edge selects like any other click: another box may lie there.
+            _dragging = HitTest(e.GetPosition(this));
+        }
+
         if (_dragging is { } box)
         {
-            if (_dragged)
+            if (_dragged && _resizedEdges != UiBoxEdges.None)
+            {
+                var request = new ResizeRequest(box.Node, _resizedEdges, Pixels(_resizeDelta.X), Pixels(_resizeDelta.Y));
+                if (ResizeCommand?.CanExecute(request) == true)
+                {
+                    ResizeCommand.Execute(request);
+                }
+            }
+            else if (_dragged)
             {
                 var pos = e.GetPosition(this);
                 var delta = pos - _dragStartPointer;
@@ -266,11 +302,50 @@ public sealed class UiPreviewControl : Control
             SelectCommand.Execute(null);
         }
 
+        EndDrag();
+        e.Pointer.Capture(null);
+    }
+
+    /// <summary>The mouse was taken away in the middle of a drag, for example by another window: nothing is changed.</summary>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        EndDrag();
+    }
+
+    private void EndDrag()
+    {
         _dragging = null;
         _dragged = false;
-        e.Pointer.Capture(null);
+        _resizedEdges = UiBoxEdges.None;
         InvalidateVisual();
     }
+
+    private static int Pixels(double distance) => (int)Math.Round(distance);
+
+    private PreviewBox? SelectedBox() =>
+        SelectedNode is { } node ? Boxes?.FirstOrDefault(b => b.Node == node) : null;
+
+    private UiBoxEdges SelectedEdgesAt(AvPoint p) =>
+        SelectedBox() is { } box ? UiBoxResize.EdgesAt(EdgesOf(box), p.X, p.Y) : UiBoxEdges.None;
+
+    private static UiRect EdgesOf(PreviewBox box) =>
+        new(box.Area.X, box.Area.Y, box.Area.X + box.Area.Width, box.Area.Y + box.Area.Height);
+
+    // Created once: a Cursor holds a resource of the operating system.
+    private static readonly Cursor WidthCursor = new(StandardCursorType.SizeWestEast);
+    private static readonly Cursor HeightCursor = new(StandardCursorType.SizeNorthSouth);
+    private static readonly Cursor FallingCornerCursor = new(StandardCursorType.TopLeftCorner);
+    private static readonly Cursor RisingCornerCursor = new(StandardCursorType.TopRightCorner);
+
+    private static Cursor? CursorFor(UiBoxEdges edges) => edges switch
+    {
+        UiBoxEdges.None => null,
+        UiBoxEdges.Left or UiBoxEdges.Right => WidthCursor,
+        UiBoxEdges.Top or UiBoxEdges.Bottom => HeightCursor,
+        UiBoxEdges.Left | UiBoxEdges.Top or UiBoxEdges.Right | UiBoxEdges.Bottom => FallingCornerCursor,
+        _ => RisingCornerCursor,
+    };
 
     /// <summary>
     /// WASD/arrow-key nudging of <see cref="SelectedNode"/> - 1px per press, or 10px with
@@ -373,7 +448,7 @@ public sealed class UiPreviewControl : Control
             context.DrawRectangle(DimOutlinePenLight, outlineRect);
         }
 
-        DrawSelectionHighlight(context, boxes);
+        DrawSelectionHighlight(context);
     }
 
     private static Rect RectOf(PreviewBox box) =>
@@ -528,20 +603,21 @@ public sealed class UiPreviewControl : Control
     /// screenshot this was requested from). Drawn last, on top of everything else, so it's
     /// never obscured by another element's own fill/image.
     /// </summary>
-    private void DrawSelectionHighlight(DrawingContext context, IReadOnlyList<PreviewBox> boxes)
+    private void DrawSelectionHighlight(DrawingContext context)
     {
-        if (SelectedNode is not { } node)
-        {
-            return;
-        }
-
-        var selected = boxes.FirstOrDefault(b => b.Node == node);
-        if (selected is null)
+        if (SelectedBox() is not { } selected)
         {
             return;
         }
 
         var rect = RectOf(selected);
+        if (_dragged && _resizedEdges != UiBoxEdges.None)
+        {
+            // Shows the size the box will get when the button is released.
+            var area = UiBoxResize.Drag(EdgesOf(selected), _resizedEdges, Pixels(_resizeDelta.X), Pixels(_resizeDelta.Y));
+            rect = new Rect(area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top);
+        }
+
         context.DrawRectangle(SelectionPen, rect);
 
         var half = HandleSize / 2;

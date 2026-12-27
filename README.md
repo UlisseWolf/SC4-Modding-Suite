@@ -238,6 +238,7 @@ Element tree with per-node visibility, a type-aware property editor (bool, rect,
 string), an *All Elements* spreadsheet view, and *add child from template*, which copies a
 correctly authored node of the same type from your open package or Plugins folder. Rectangles
 are edited as left, top, width and height; the file keeps its own left, top, right and bottom.
+In the preview, drag a box to move it, or an edge or corner of the selected one to resize it.
 
 ### Lua editor and recorder
 

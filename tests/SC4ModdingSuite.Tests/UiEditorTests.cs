@@ -19,10 +19,10 @@ public sealed class UiEditorTests
         + "<LEGACY clsid=GZWinBMP iid=IGZWinBMP area=(18,46,267,70) winflag_visible=yes>\r\n"
         + "<LEGACY clsid=GZWinText iid=IGZWinText caption=\"Hi\" area=(5,80,50,100)>\r\n</CHILDREN>\r\n";
 
-    private static MainWindowViewModel OpenEditor(TempFolder folder)
+    private static MainWindowViewModel OpenEditor(TempFolder folder, string text = UiText)
     {
         var path = folder.File("a.dat");
-        TestPackages.NewPackage((Ui, Encoding.UTF8.GetBytes(UiText), true)).SaveAs(path);
+        TestPackages.NewPackage((Ui, Encoding.UTF8.GetBytes(text), true)).SaveAs(path);
         var viewModel = new MainWindowViewModel(
             new PropertyDefinitionsRegistry(), new PropertySourceService(), new AppOptionsService(), new AppOptions(),
             new ThemeService(), new LocalizationService(), new UiElementIndexService(),
@@ -84,6 +84,48 @@ public sealed class UiEditorTests
 
         Property(viewModel, "caption").Key = "tip";
         Assert.Empty(Assert.Single(viewModel.UiPreviewBoxes, b => b.Node == label).Caption);
+    }
+
+    /// <summary>
+    /// A child's area is relative to its parent, and a dialog's to the game's screen, while the
+    /// preview starts at the dialog's corner: only the distance dragged may reach the file.
+    /// </summary>
+    [Fact]
+    public void Dragging_an_edge_changes_only_that_edge_in_the_file()
+    {
+        const string text =
+            "<LEGACY iid=IGZWinGen area=(500,400,800,600) >\r\n<CHILDREN>\r\n"
+            + "   <LEGACY iid=IGZWinGen area=(20,30,280,180) >\r\n   <CHILDREN>\r\n"
+            + "      <LEGACY iid=IGZWinBMP area=(5,6,50,60) image={1,2} >\r\n   </CHILDREN>\r\n</CHILDREN>\r\n";
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder, text);
+        var dialog = viewModel.UiRootNodes[0].Node;
+        var picture = viewModel.UiRootNodes[0].Children[0].Children[0].Node;
+
+        viewModel.ResizeUiNode(picture, UiBoxEdges.Right | UiBoxEdges.Bottom, 10, -4);
+        Assert.Equal((25, 36, 55, 50), BoxOf(viewModel, picture));
+        viewModel.ResizeUiNode(dialog, UiBoxEdges.Left, -7, 99);
+
+        viewModel.SaveUiEditorCommand.Execute(null);
+        viewModel.SaveInPlace();
+        var saved = TestPackages.Entry(DbpfFileReader.Open(folder.File("a.dat")), Ui);
+        var savedText = Encoding.UTF8.GetString(RawEntryBytes.GetDecompressed(saved)!);
+        var expected = UiLegacyParser.Encode(UiLegacyParser.Parse(text))
+            .Replace("(5,6,50,60)", "(5,6,60,56)").Replace("(500,400,800,600)", "(493,400,800,600)");
+        Assert.Equal(expected, savedText);
+    }
+
+    [Fact]
+    public void Dragging_an_edge_updates_the_fields_of_the_selected_node()
+    {
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder);
+        viewModel.SelectUiNodeCommand.Execute(Picture(viewModel));
+
+        viewModel.ResizeUiNode(Picture(viewModel), UiBoxEdges.Left, 8, 0);
+
+        Assert.Equal(26, Property(viewModel, "area").RectLeft);
+        Assert.Equal(241, Property(viewModel, "area").RectWidth);
     }
 
     [Fact]
