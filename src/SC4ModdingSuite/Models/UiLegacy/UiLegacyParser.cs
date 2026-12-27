@@ -118,8 +118,12 @@ public sealed class UiLegacyProp : INotifyPropertyChanged
         set => SetRect(RectLeft, RectTop, RectWidth, value);
     }
 
-    private void SetRect(decimal left, decimal top, decimal width, decimal height) =>
+    private void SetRect(decimal left, decimal top, decimal width, decimal height)
+    {
+        // Before adding the size: dropping the fraction of each edge could change it by one.
+        (left, top, width, height) = (decimal.Truncate(left), decimal.Truncate(top), decimal.Truncate(width), decimal.Truncate(height));
         Value = UiValueFormat.FormatRect(ClampInt(left), ClampInt(top), ClampInt(left + width), ClampInt(top + height));
+    }
 
     /// <summary>Keeps both edges within an int, so a mistyped position doesn't change the size.</summary>
     private static decimal ClampPosition(decimal position, decimal size) =>

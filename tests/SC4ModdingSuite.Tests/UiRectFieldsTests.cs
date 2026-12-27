@@ -96,6 +96,14 @@ public sealed class UiRectFieldsTests
     }
 
     [Fact]
+    public void A_fraction_is_dropped_and_the_size_kept()
+    {
+        var area = Area("(18,46,267,70)");
+        area.RectLeft = -1.5m;
+        Assert.Equal("(-1,46,248,70)", area.Value);
+    }
+
+    [Fact]
     public void Numbers_are_written_the_same_way_in_every_culture()
     {
         var before = CultureInfo.CurrentCulture;
