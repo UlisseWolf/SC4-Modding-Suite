@@ -386,6 +386,10 @@ the next save would then delete. `DbpfFileReader` compares the entries with the 
 index and refuses to open such a file, naming the first entry that can't be read. It also
 refuses a file whose index puts an entry's data outside the file.
 
+`DbpfFileReader.Open` loads the whole package. To take one entry from a large file, such as a
+shared image from the game's own packages, use `DbpfFileReader.ReadEntry`, which reads only the
+index and that entry.
+
 ### Not yet covered
 
 - **`write_fsh`** - encoding a PNG into FSH texture formats (DXT1/3, A8R8G8B8, ...). This
