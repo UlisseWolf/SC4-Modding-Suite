@@ -76,6 +76,14 @@ a hex+ASCII dump.
   template" (picks a real, already-correctly-authored node of the same element type from
   elsewhere in the currently open package or Plugins folder, rather than guessing at a
   blank one's properties).
+- Rectangles (`area`, `imagerect`, ...) are stored as `(left,top,right,bottom)` and edited as
+  left, top, width and height, like in Ilive Reader: left and top move the box, width and height
+  resize it. The "ALL ELEMENTS" view shows the stored text.
+- In the preview, dragging an edge or a corner of the selected box resizes it (`UiBoxResize`);
+  dragging anywhere else moves a box. The size is written when the button is released.
+- **UNDO** / **REDO** (`UiEditHistory`) cover every edit of the layout, up to 100 steps; keys
+  typed quickly in one property, or arrow keys that move a box, count as one. SAVE and
+  selecting another entry start again.
 
 **LTEXT editor**
 - Per-language save, "save for every detected language at once", and Poedit `.po`/`.pot`
@@ -344,6 +352,11 @@ packs use Instance `00000000`. csDBPF treats it specially in three places, all w
 LTEXT, WAV, LEV and XA share Type `2026960B`. csDBPF gives everything outside the WAV group its
 LTEXT class, with a null text if the bytes are something else, so a LEV looked like an empty
 text and saving it destroyed the table. `EntryTypeClassifier.IsLtext` looks at the bytes.
+
+The type name has the same defect: csDBPF calls WAV only what is in Group `AA4D1933`. A WAV in
+another Group (BSC Essentials v2026a has 3 in `0A4D1926`) was listed as LTEXT.
+`KnownFormats.GetTypeName` names WAV, LEV and LTEXT after their bytes, everywhere a type is
+shown. XA audio, which is not decoded, still gets csDBPF's name.
 
 ### LTEXT without a header
 

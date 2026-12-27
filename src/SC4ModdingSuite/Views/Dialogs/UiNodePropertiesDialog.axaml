@@ -27,15 +27,19 @@
                     ToolTip.Tip="Adds a new child element under this one. Opens a picker to start from an already-configured element instead of a bare placeholder." />
             <Button Content="REMOVE NODE" Command="{Binding RemoveNodeCommand}" Classes="danger" Margin="0,0,8,4"
                     ToolTip.Tip="Removes this element (and any children it has)" />
+            <Button Content="{Binding LocalizationService.UiUndo}" Command="{Binding UndoCommand}" Margin="0,0,8,4"
+                    ToolTip.Tip="{Binding LocalizationService.UiUndoTooltip}" />
+            <Button Content="{Binding LocalizationService.UiRedo}" Command="{Binding RedoCommand}" Margin="0,0,8,4"
+                    ToolTip.Tip="{Binding LocalizationService.UiRedoTooltip}" />
             <Button Content="REFRESH PREVIEW" Command="{Binding RefreshPreviewCommand}" Margin="0,0,0,4"
-                    ToolTip.Tip="Property edits already refresh the preview automatically when you leave the cell - use this to force a refresh anyway" />
+                    ToolTip.Tip="Property edits already refresh the preview as you type - use this to force a refresh anyway" />
         </WrapPanel>
 
         <!-- Value column is type-aware, same idea as Ilive Reader's own CWorkspaceUIProp
              property grid (g_aUIPropType[]): a checkbox for boolean-kind props
              (winflag_visible, autosize, transparent, ...), R/G/B number fields + a swatch
              for color-kind props (fillcolor, forecolor, colorfontnormal, ...), and
-             Left/Top/Right/Bottom or X/Y number fields for rect-/xy-kind props (area,
+             Left/Top/Width/Height or X/Y number fields for rect-/xy-kind props (area,
              imagerect, gutters, textoffsets, ...) - see UiPropertyTypeCatalog for the full
              list, and UiLegacyProp for how each of these edits the SAME underlying "(...)"
              text Value uses under the hood, so nothing here changes what actually gets
@@ -43,8 +47,7 @@
              font/align/blttype/direction - this app doesn't have a verified complete list
              of legal values for) still shows as plain text, same as before. -->
         <DataGrid x:Name="PropertiesGrid" Grid.Row="2" ItemsSource="{Binding Properties}" SelectedItem="{Binding SelectedProperty}"
-                  AutoGenerateColumns="False" GridLinesVisibility="All" FontSize="11"
-                  CellEditEnded="OnPropertyCellEditEnded">
+                  AutoGenerateColumns="False" GridLinesVisibility="All" FontSize="11">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Prop" Binding="{Binding Key}" Width="150" />
                 <DataGridTemplateColumn Header="Value" Width="*">
@@ -52,39 +55,38 @@
                         <DataTemplate x:DataType="models:UiLegacyProp">
                             <Panel Margin="4,0">
                                 <CheckBox IsVisible="{Binding IsBool}" IsChecked="{Binding BoolValue}"
-                                          Checked="OnTypedPropertyEdited" Unchecked="OnTypedPropertyEdited"
                                           Content="{Binding Value}" FontSize="11" />
 
                                 <StackPanel IsVisible="{Binding IsColor}" Orientation="Horizontal" Spacing="3">
                                     <Border Width="16" Height="16" BorderThickness="1" BorderBrush="Gray"
                                             Background="{Binding Value, Converter={x:Static conv:UiPropColorPreviewConverter.Instance}}" VerticalAlignment="Center" />
                                     <TextBlock Text="R" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding ColorR}" ValueChanged="OnTypedPropertyEdited"
+                                    <NumericUpDown Value="{Binding ColorR}"
                                                    Minimum="0" Maximum="255" Width="62" FontSize="10" ShowButtonSpinner="False" />
                                     <TextBlock Text="G" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding ColorG}" ValueChanged="OnTypedPropertyEdited"
+                                    <NumericUpDown Value="{Binding ColorG}"
                                                    Minimum="0" Maximum="255" Width="62" FontSize="10" ShowButtonSpinner="False" />
                                     <TextBlock Text="B" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding ColorB}" ValueChanged="OnTypedPropertyEdited"
+                                    <NumericUpDown Value="{Binding ColorB}"
                                                    Minimum="0" Maximum="255" Width="62" FontSize="10" ShowButtonSpinner="False" />
                                 </StackPanel>
 
                                 <StackPanel IsVisible="{Binding IsRect}" Orientation="Horizontal" Spacing="3">
                                     <TextBlock Text="L" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding RectLeft}" ValueChanged="OnTypedPropertyEdited" Width="66" FontSize="10" ShowButtonSpinner="False" />
+                                    <NumericUpDown Value="{Binding RectLeft}" Width="66" FontSize="10" ShowButtonSpinner="False" />
                                     <TextBlock Text="T" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding RectTop}" ValueChanged="OnTypedPropertyEdited" Width="66" FontSize="10" ShowButtonSpinner="False" />
-                                    <TextBlock Text="R" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding RectRight}" ValueChanged="OnTypedPropertyEdited" Width="66" FontSize="10" ShowButtonSpinner="False" />
-                                    <TextBlock Text="B" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding RectBottom}" ValueChanged="OnTypedPropertyEdited" Width="66" FontSize="10" ShowButtonSpinner="False" />
+                                    <NumericUpDown Value="{Binding RectTop}" Width="66" FontSize="10" ShowButtonSpinner="False" />
+                                    <TextBlock Text="W" VerticalAlignment="Center" FontSize="10" />
+                                    <NumericUpDown Value="{Binding RectWidth}" Width="66" FontSize="10" ShowButtonSpinner="False" />
+                                    <TextBlock Text="H" VerticalAlignment="Center" FontSize="10" />
+                                    <NumericUpDown Value="{Binding RectHeight}" Width="66" FontSize="10" ShowButtonSpinner="False" />
                                 </StackPanel>
 
                                 <StackPanel IsVisible="{Binding IsXy}" Orientation="Horizontal" Spacing="3">
                                     <TextBlock Text="X" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding XyX}" ValueChanged="OnTypedPropertyEdited" Width="70" FontSize="10" ShowButtonSpinner="False" />
+                                    <NumericUpDown Value="{Binding XyX}" Width="70" FontSize="10" ShowButtonSpinner="False" />
                                     <TextBlock Text="Y" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding XyY}" ValueChanged="OnTypedPropertyEdited" Width="70" FontSize="10" ShowButtonSpinner="False" />
+                                    <NumericUpDown Value="{Binding XyY}" Width="70" FontSize="10" ShowButtonSpinner="False" />
                                 </StackPanel>
 
                                 <TextBlock IsVisible="{Binding IsPlainText}" Text="{Binding Value}" VerticalAlignment="Center" FontSize="11" />

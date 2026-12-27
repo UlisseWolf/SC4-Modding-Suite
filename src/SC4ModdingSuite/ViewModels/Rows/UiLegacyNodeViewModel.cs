@@ -82,4 +82,12 @@ public sealed class UiLegacyNodeViewModel : ViewModelBase
     }
 
     public void RefreshName() => OnPropertyChanged(nameof(Name));
+
+    /// <summary>For when any property may have changed, not only the caption.</summary>
+    public void RefreshLabels()
+    {
+        RefreshName();
+        OnPropertyChanged(nameof(Iid));
+        OnPropertyChanged(nameof(Id));
+    }
 }

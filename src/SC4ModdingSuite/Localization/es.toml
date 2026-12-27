@@ -67,6 +67,12 @@ lua_run = "▶ EJECUTAR"
 lua_clear_output = "LIMPIAR SALIDA"
 lua_save = "GUARDAR"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "DESHACER"
+ui_undo_tooltip = "Deshace el último cambio de este diseño. El historial empieza de nuevo cuando el diseño se guarda en su entrada o se selecciona otra entrada."
+ui_redo = "REHACER"
+ui_redo_tooltip = "Rehace el último cambio deshecho"
+
 # --- Editor T21 (Views/DbpfWorkspaceView.axaml, modo "T21 Editor") ---
 t21_apply_iid = "APLICAR IID"
 t21_add = "AÑADIR"

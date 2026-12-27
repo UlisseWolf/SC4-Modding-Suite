@@ -119,7 +119,7 @@ internal static partial class DbpfTools
         {
             ["packagePath"] = filePath,
             ["tgi"] = ToolHelpers.TgiText(entry.TGI),
-            ["classifiedType"] = KnownFormats.TryGetName(entry.TGI.TypeID) ?? entry.TGI.GetEntryType().ToString(),
+            ["classifiedType"] = ClassifiedType(entry),
         };
 
         if (entry is DBPFEntryEXMP exmp)

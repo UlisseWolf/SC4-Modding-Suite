@@ -17,8 +17,8 @@ public static class EntryDescriber
         var sb = new StringBuilder();
 
         sb.AppendLine($"TGI: {entry.TGI.ToString()}");
-        sb.AppendLine($"Entry type: {KnownFormats.GetTypeName(entry.TGI)}");
-        sb.AppendLine($"Entry detail: {KnownFormats.TryGetNameMissingInCsDbpf(entry.TGI) ?? entry.TGI.GetEntryDetail()}");
+        sb.AppendLine($"Entry type: {KnownFormats.GetTypeName(entry)}");
+        sb.AppendLine($"Entry detail: {KnownFormats.TryGetNameMissingInCsDbpf(entry) ?? entry.TGI.GetEntryDetail()}");
         sb.AppendLine($"Compressed: {entry.IsCompressed}");
         sb.AppendLine($"Size: {StoredEntrySize.Of(entry):N0} bytes");
         sb.AppendLine();

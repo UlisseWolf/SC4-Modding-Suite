@@ -67,6 +67,12 @@ lua_run = "▶ EXECUTAR"
 lua_clear_output = "LIMPAR SAÍDA"
 lua_save = "GUARDAR"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "ANULAR"
+ui_undo_tooltip = "Anula a última alteração deste esquema. O histórico recomeça quando o esquema é guardado na sua entrada ou quando se seleciona outra entrada."
+ui_redo = "REFAZER"
+ui_redo_tooltip = "Refaz a última alteração anulada"
+
 # --- Editor T21 (Views/DbpfWorkspaceView.axaml, modo "T21 Editor") ---
 t21_apply_iid = "APLICAR IID"
 t21_add = "ADICIONAR"

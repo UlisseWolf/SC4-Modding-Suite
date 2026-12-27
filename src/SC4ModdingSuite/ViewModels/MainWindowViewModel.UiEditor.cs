@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -23,6 +25,8 @@ public sealed partial class MainWindowViewModel
     private void InitializeUiEditorCommands()
     {
         _uiPreviewImages = new UiPreviewImages(FindImageEntry, UiElementIndex);
+        UiProperties.CollectionChanged += OnUiPropertiesChanged;
+        InitializeUiUndoCommands();
 
         AddUiChildNodeCommand = new RelayCommand(_ => AddUiChildNode());
         RemoveUiNodeCommand = new RelayCommand(_ => RemoveUiNode(), _ => SelectedUiNode is not null);
@@ -34,9 +38,16 @@ public sealed partial class MainWindowViewModel
         SelectUiNodeCommand = new RelayCommand(param => SelectedUiNode = param is UiLegacyNode node ? FindUiNodeViewModel(node) : null);
         MoveUiNodeCommand = new RelayCommand(param =>
         {
-            if (param is ValueTuple<UiLegacyNode, int, int> move)
+            if (param is UiPreviewControl.MoveRequest move)
             {
-                MoveUiNode(move.Item1, move.Item2, move.Item3);
+                MoveUiNode(move.Node, move.Left, move.Top, move.IsKeyboard);
+            }
+        });
+        ResizeUiNodeCommand = new RelayCommand(param =>
+        {
+            if (param is UiPreviewControl.ResizeRequest resize)
+            {
+                ResizeUiNode(resize.Node, resize.Edges, resize.DeltaX, resize.DeltaY);
             }
         });
     }
@@ -152,6 +163,7 @@ public sealed partial class MainWindowViewModel
     public RelayCommand SaveUiEditorCommand { get; private set; } = null!;
     public RelayCommand SelectUiNodeCommand { get; private set; } = null!;
     public RelayCommand MoveUiNodeCommand { get; private set; } = null!;
+    public RelayCommand ResizeUiNodeCommand { get; private set; } = null!;
 
     // ---------------------------------------------------------------
     // UI Finder: jumps to any UI element (TGI Type 0x00000000) found by the shared,
@@ -210,6 +222,7 @@ public sealed partial class MainWindowViewModel
         UiPreviewBoxes.Clear();
         SelectedUiNode = null;
         _uiRoot = null;
+        StartUiHistory();
         _uiPreviewImages.Clear();
         SaveUiEditorCommand.RaiseCanExecuteChanged();
 
@@ -223,6 +236,7 @@ public sealed partial class MainWindowViewModel
             var bytes = RawEntryBytes.GetDecompressed(SelectedEntry.Entry) ?? Array.Empty<byte>();
             var text = Encoding.UTF8.GetString(bytes);
             _uiRoot = UiLegacyParser.Parse(text);
+            StartUiHistory();
 
             foreach (var child in _uiRoot.Children)
             {
@@ -251,6 +265,39 @@ public sealed partial class MainWindowViewModel
             {
                 UiProperties.Add(prop);
             }
+        }
+    }
+
+    /// <summary>The properties in <see cref="UiProperties"/>, which can't be asked for them once it has been cleared.</summary>
+    private readonly HashSet<UiLegacyProp> _followedUiProperties = new();
+
+    /// <summary>
+    /// Follows the properties shown for the selected node, so the preview changes with them.
+    /// The properties themselves are followed, not the fields of the Properties dialog: a
+    /// NumericUpDown raises ValueChanged before its binding has written the value, so the
+    /// preview was always one key behind (typing 145 showed 14).
+    /// </summary>
+    private void OnUiPropertiesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var gone in _followedUiProperties.Except(UiProperties).ToList())
+        {
+            gone.PropertyChanged -= OnUiPropertyEdited;
+            _followedUiProperties.Remove(gone);
+        }
+
+        foreach (var added in UiProperties.Where(_followedUiProperties.Add))
+        {
+            added.PropertyChanged += OnUiPropertyEdited;
+        }
+    }
+
+    /// <summary>Every edit changes the key or the value; the other notifications only follow from those two.</summary>
+    private void OnUiPropertyEdited(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(UiLegacyProp.Key) or nameof(UiLegacyProp.Value))
+        {
+            RecordUiEdit(sender as UiLegacyProp);
+            RefreshUiPreview();
         }
     }
 
@@ -449,9 +496,10 @@ public sealed partial class MainWindowViewModel
         RefreshUiPreview();
     }
 
-    /// <summary>Same "area"/"caption"/"fillcolor" reading and parent-relative offsetting as Ilive Reader's BuildPreviewUI (ui_common.cpp) - see UiPreviewControl for the actual drawing.</summary>
+    /// <summary>Same "area"/"caption"/"fillcolor" reading and parent-relative offsetting as Ilive Reader's BuildPreviewUI (ui_common.cpp) - see UiPreviewControl for the actual drawing. Every edit ends here, so this is also where it is recorded for UNDO.</summary>
     private void RefreshUiPreview()
     {
+        RecordUiEdit();
         try
         {
             var collected = new List<UiPreviewControl.PreviewBox>();
@@ -604,8 +652,14 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>Called from UiPreviewControl when a box is dragged - writes the new position straight back into that node's "area" prop, live (Ilive Reader's own preview is read-only; this adds real drag-to-reposition on top).</summary>
-    public void MoveUiNode(UiLegacyNode node, int newLeft, int newTop)
+    /// <param name="isKeyboard">Moved by an arrow key: a key held down is one step for UNDO, while every drag is its own.</param>
+    public void MoveUiNode(UiLegacyNode node, int newLeft, int newTop, bool isKeyboard = false)
     {
+        if (!isKeyboard)
+        {
+            _uiHistory?.StartNewStep();
+        }
+
         var area = ParseRect(node.GetProp("area"));
         var width = area.Width;
         var height = area.Height;
@@ -627,6 +681,25 @@ public sealed partial class MainWindowViewModel
         }
 
         RefreshUiPreview();
+        if (!isKeyboard)
+        {
+            _uiHistory?.StartNewStep();
+        }
+    }
+
+    /// <summary>
+    /// Called from UiPreviewControl when an edge of the selected box is dragged. It gets the
+    /// distance and not a position, because the preview's coordinates are not the file's: there
+    /// an area is relative to the parent (see <see cref="ShowPreviewBoxes"/>).
+    /// </summary>
+    public void ResizeUiNode(UiLegacyNode node, UiBoxEdges edges, int deltaX, int deltaY)
+    {
+        _uiHistory?.StartNewStep();
+        var (left, top, right, bottom) = UiValueFormat.ParseRect(node.GetProp("area"));
+        var area = UiBoxResize.Drag(new UiRect(left, top, right, bottom), edges, deltaX, deltaY);
+        node.SetProp("area", UiValueFormat.FormatRect(area.Left, area.Top, area.Right, area.Bottom));
+        RefreshUiPreview();
+        _uiHistory?.StartNewStep();
     }
 
     /// <summary>Re-encodes the whole tree (Ilive Reader's CUIParse::Encode) and writes it back into the selected entry - the UI Editor's Save().</summary>

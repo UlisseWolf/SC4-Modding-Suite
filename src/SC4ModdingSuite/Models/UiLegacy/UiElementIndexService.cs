@@ -353,7 +353,7 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
                     {
                         GroupId = e.TGI.GroupID,
                         InstanceId = e.TGI.InstanceID,
-                        EntryType = KnownFormats.GetTypeName(e.TGI),
+                        EntryType = KnownFormats.GetTypeName(e),
                         SizeBytes = StoredEntrySize.Of(e),
                     })
                     .ToList(),

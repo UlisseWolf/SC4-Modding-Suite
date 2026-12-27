@@ -126,22 +126,53 @@ public static class EntryTypeClassifier
     /// </summary>
     public static string? ReadLtext(DBPFEntry entry)
     {
+        var bytes = ReadSharedTypeData(entry);
+        return LooksLikeRiffWav(bytes) ? null : TryDecodeAsLtext(bytes) ?? TryDecodeAsHeaderlessText(bytes);
+    }
+
+    /// <summary>
+    /// The name of the format an entry of the shared Type ID really holds: "WAV", "LEV" or
+    /// "LTEXT", spelled as csDBPF spells them. Null for any other Type ID, for data that is none
+    /// of the three (mostly XA audio), and for data that can't be decompressed.
+    ///
+    /// <para>
+    /// csDBPF's own name comes from the Group: only 0xAA4D1933 is a WAV, everything else an
+    /// LTEXT. That is wrong for real files: BSC Essentials v2026a has 53 WAV in that Group and
+    /// 3 more in 0x0A4D1926.
+    /// </para>
+    /// </summary>
+    public static string? TryGetSharedTypeName(DBPFEntry entry)
+    {
+        var bytes = ReadSharedTypeData(entry);
+        if (LooksLikeRiffWav(bytes))
+        {
+            return "WAV";
+        }
+
+        if (LevCodec.LooksLikeLev(bytes))
+        {
+            return "LEV";
+        }
+
+        return (TryDecodeAsLtext(bytes) ?? TryDecodeAsHeaderlessText(bytes)) is null ? null : "LTEXT";
+    }
+
+    /// <summary>The decompressed data of an entry of the shared Type ID; null for another type, or if it is damaged.</summary>
+    private static byte[]? ReadSharedTypeData(DBPFEntry entry)
+    {
         if (!IsLtextWavXaType(entry.TGI))
         {
             return null;
         }
 
-        byte[]? bytes;
         try
         {
-            bytes = RawEntryBytes.GetDecompressed(entry);
+            return RawEntryBytes.GetDecompressed(entry);
         }
         catch (Exception)
         {
             return null;
         }
-
-        return LooksLikeRiffWav(bytes) ? null : TryDecodeAsLtext(bytes) ?? TryDecodeAsHeaderlessText(bytes);
     }
 
     /// <summary>

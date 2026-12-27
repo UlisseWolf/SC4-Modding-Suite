@@ -311,7 +311,7 @@ public sealed partial class MainWindowViewModel
     {
         FilePath = path,
         Tgi = entry.TGI,
-        EntryType = KnownFormats.GetTypeName(entry.TGI),
+        EntryType = KnownFormats.GetTypeName(entry),
         SizeBytes = StoredEntrySize.Of(entry),
     };
 
@@ -384,7 +384,7 @@ public sealed partial class MainWindowViewModel
         var scan = ScanPackages(wholeFolder: true, (_, entry) =>
         {
             totalEntries++;
-            var label = KnownFormats.GetTypeName(entry.TGI);
+            var label = KnownFormats.GetTypeName(entry);
             byType[label] = byType.GetValueOrDefault(label) + 1;
         });
 

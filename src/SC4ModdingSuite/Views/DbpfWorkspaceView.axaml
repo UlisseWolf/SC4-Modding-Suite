@@ -138,6 +138,10 @@
                 <Button Content="REMOVE NODE" Command="{Binding RemoveUiNodeCommand}" Classes="danger" Margin="0,0,8,4" />
                 <Button Content="ALL ELEMENTS..." Click="OnShowUiElementsGridClick" Margin="0,0,8,4"
                         ToolTip.Tip="Spreadsheet-style view of every element at once (Ilive Reader's own CFormUI grid) - quick bulk editing of Id/Caption/Area/FillColor across the whole tree" />
+                <Button Content="{Binding LocalizationService.UiUndo}" Command="{Binding UndoUiCommand}" Margin="0,0,8,4"
+                        ToolTip.Tip="{Binding LocalizationService.UiUndoTooltip}" />
+                <Button Content="{Binding LocalizationService.UiRedo}" Command="{Binding RedoUiCommand}" Margin="0,0,8,4"
+                        ToolTip.Tip="{Binding LocalizationService.UiRedoTooltip}" />
                 <Button Content="SAVE" Command="{Binding SaveUiEditorCommand}" FontWeight="Bold" Margin="0,0,0,4"
                         ToolTip.Tip="Writes this whole element tree back into the entry (still needs the main Save/Save As to write the package to disk)" />
             </WrapPanel>
@@ -1041,7 +1045,8 @@
             </Panel>
 
             <!-- UI Editor's live 2D preview (Ilive Reader's FormUIPrev) - drag a box to
-                 reposition (writes straight back into that node's "area" prop, live), one
+                 reposition (writes straight back into that node's "area" prop, live), or an
+                 edge or corner of the selected box to resize it, one
                  click selects a box (highlighted with corner handles - see
                  UiPreviewControl.DrawSelectionHighlight; every other box gets a faint dashed
                  outline too, so overlapping/caption-less elements are still easy to find and
@@ -1123,7 +1128,7 @@
                     <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                         <views:UiPreviewControl Boxes="{Binding UiPreviewBoxes}"
                                                  SelectCommand="{Binding SelectUiNodeCommand}"
-                                                 MoveCommand="{Binding MoveUiNodeCommand}"
+                                                 MoveCommand="{Binding MoveUiNodeCommand}" ResizeCommand="{Binding ResizeUiNodeCommand}"
                                                  SelectedNode="{Binding SelectedUiNode.Node}"
                                                  NodeClicked="OnUiPreviewNodeClicked"
                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />

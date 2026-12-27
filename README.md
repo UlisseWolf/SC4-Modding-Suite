@@ -236,7 +236,10 @@ All entries use Group ID `0x5AD10CA3`; audio instances are unique across the fou
 
 Element tree with per-node visibility, a type-aware property editor (bool, rect, color, xy,
 string), an *All Elements* spreadsheet view, and *add child from template*, which copies a
-correctly authored node of the same type from your open package or Plugins folder.
+correctly authored node of the same type from your open package or Plugins folder. Rectangles
+are edited as left, top, width and height; the file keeps its own left, top, right and bottom.
+In the preview, drag a box to move it, or an edge or corner of the selected one to resize it.
+**UNDO** and **REDO** cover the last 100 edits since the layout was opened or saved into its entry.
 
 ### Lua editor and recorder
 
