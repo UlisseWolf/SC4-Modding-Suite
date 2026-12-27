@@ -347,7 +347,8 @@ text and saving it destroyed the table. `EntryTypeClassifier.IsLtext` looks at t
 
 The type name has the same defect: csDBPF calls WAV only what is in Group `AA4D1933`. A WAV in
 another Group (BSC Essentials v2026a has 3 in `0A4D1926`) was listed as LTEXT.
-`KnownFormats.GetTypeName` names WAV, LEV and LTEXT after their bytes, everywhere a type is shown. XA audio, which is not decoded, still gets csDBPF's name.
+`KnownFormats.GetTypeName` names WAV, LEV and LTEXT after their bytes, everywhere a type is
+shown. XA audio, which is not decoded, still gets csDBPF's name.
 
 ### LTEXT without a header
 
