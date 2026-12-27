@@ -7,8 +7,8 @@
       is the *data* half - it parses a Themes/<key>.toml color palette file (via
       Models/ThemeDefinitionParser.cs) and fills in these same "ThemeXxx" resource keys on
       Application.Resources before adding this stylesheet to Application.Styles, so switching
-      themes at runtime is just re-pointing these resource values - no XAML reload needed,
-      and anyone can add a new theme by dropping a new .toml file in Themes/, no C#/XAML
+      themes at runtime is just re-pointing these resource values and choosing FluentTheme's
+      light or dark variant (ThemeService.VariantFor) - no XAML reload needed, and anyone can add a new theme by dropping a new .toml file in Themes/, no C#/XAML
       changes required.
 
       This stylesheet is only added to Application.Styles when a non-"default" theme is
@@ -19,12 +19,13 @@
       here rather than theme-configurable: they define the "terminal/utilitarian" *shape*
       shared by every theme in this app, while the *palette* is what themes actually vary.
 
-      As with the original hand-written Bloomberg theme this replaces, every rule below is a
+      As with the original hand-written Bloomberg theme this replaces, almost every rule below is a
       plain property Setter (Background/Foreground/BorderBrush/...), never a template-part
       pseudo-class selector - FluentTheme's control templates bind those properties via
       TemplateBinding, so a direct setter always takes effect regardless of the exact
       template internals of the Avalonia version in use, unlike template-part selectors
-      which are version-fragile.
+      which are version-fragile. The exceptions are in a selected row: the arrow of a tree and the
+      label of a check box can't be reached in any other way.
     -->
 
     <Style Selector="Window">
@@ -57,9 +58,6 @@
         <Setter Property="CornerRadius" Value="0" />
         <Setter Property="Padding" Value="10,4" />
         <Setter Property="FontFamily" Value="Consolas,Menlo,monospace" />
-    </Style>
-    <Style Selector="Button:disabled">
-        <Setter Property="Opacity" Value="0.35" />
     </Style>
 
     <Style Selector="TextBox">
@@ -202,7 +200,7 @@
     </Style>
     <Style Selector="TabItem:selected">
         <Setter Property="Background" Value="{DynamicResource ThemeListBoxItemSelectedBackground}" />
-        <Setter Property="Foreground" Value="{DynamicResource ThemeWindowForeground}" />
+        <Setter Property="Foreground" Value="{DynamicResource ThemeListBoxItemSelectedForeground}" />
     </Style>
 
     <!-- TreeView: the Navigator panel (Plugins/SC4 install folders). -->
@@ -215,6 +213,25 @@
     </Style>
     <Style Selector="TreeViewItem:selected">
         <Setter Property="Background" Value="{DynamicResource ThemeListBoxItemSelectedBackground}" />
+    </Style>
+
+    <!-- Every text of a selected row, status texts included, in the one color made for its
+         background. The text blocks are named here because the TextBlock rule at the top gives each
+         of them a color of its own, so they don't take the row's. After the status and danger rules,
+         so it wins over them. In a TreeView the rows below the selected one are inside it: only its
+         own text block, or the panel around it, is meant. -->
+    <Style Selector="ListBoxItem:selected TextBlock, ComboBoxItem:selected TextBlock, DataGridRow:selected TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeListBoxItemSelectedForeground}" />
+    </Style>
+    <Style Selector="TreeViewItem:selected > TextBlock, TreeViewItem:selected > :is(Panel) TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeListBoxItemSelectedForeground}" />
+    </Style>
+    <Style Selector="TreeViewItem:selected /template/ ToggleButton /template/ Path">
+        <Setter Property="Fill" Value="{DynamicResource ThemeListBoxItemSelectedForeground}" />
+    </Style>
+    <!-- The label of a check box in a table: it is not a TextBlock of the row. -->
+    <Style Selector="DataGridRow:selected CheckBox /template/ ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeListBoxItemSelectedForeground}" />
     </Style>
 
     <!-- NumericUpDown: same look as a plain TextBox, which every one of these sits next to. -->

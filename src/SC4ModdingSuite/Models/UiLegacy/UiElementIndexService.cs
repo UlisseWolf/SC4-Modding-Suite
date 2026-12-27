@@ -100,7 +100,7 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
     /// installation folder holds several very large .dat files, and opening one
     /// synchronously on the UI thread that runs CollectPreviewBoxes would freeze the app.
     /// This method only ever consults <see cref="_imageLocationIndex"/> (already built, no
-    /// I/O) and then opens the one specific file it points to - if the background scan
+    /// I/O) and then reads that one entry of the file it points to - if the background scan
     /// hasn't reached that file yet (or the image genuinely isn't anywhere in the
     /// installation folder), this returns null immediately; the caller falls back to a
     /// plain fillcolor box.
@@ -122,9 +122,9 @@ public sealed class UiElementIndexService : INotifyPropertyChanged
         {
             try
             {
-                var file = DbpfFileReader.Open(path);
-                var entry = file.ListOfEntries.FirstOrDefault(e =>
-                    e.TGI.TypeID == typeId && e.TGI.GroupID == group && e.TGI.InstanceID == instance);
+                // Not DbpfFileReader.Open: it loads the whole file, and this runs once per image
+                // on the UI thread, mostly on the game's own packages of over 100 MB each.
+                var entry = DbpfFileReader.ReadEntry(path, TgiFactory.Exact(typeId, group, instance));
 
                 // Never call DBPFEntryPNG.Decode() directly on a possibly-compressed entry
                 // - see MainWindowViewModel.DecodePng's own doc comment for the full

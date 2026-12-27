@@ -119,8 +119,14 @@ files you can edit or extend — "Bloomberg Terminal" (black/amber), "Ilive Clas
 (period-appropriate light grey), "Corporatewave" (nostalgic 80s/90s corporate pastels),
 "Synthwave — Miami 1984" (Outrun neon), "IBM 3270" (green phosphor terminal), "Windows 95",
 and four color-vision-deficiency themes (protanopia, deuteranopia, tritanopia,
-achromatopsia) designed around the Okabe-Ito accessible color palette. A language selector
-uses the same approach (English, Italian, German, Spanish, French, Polish, Portuguese
+achromatopsia) designed around the Okabe-Ito accessible color palette. What a palette has no
+color for, such as tree arrows and disabled buttons, follows Avalonia's light or dark theme,
+chosen by whether the palette's background is brighter than its text. Selected rows use
+`listboxitem_selected_background`; the app picks a text that can be read there, unless the theme
+has its own `listboxitem_selected_foreground`. The files in the user's folder are never
+overwritten: a corrected built-in color replaces the old one, once, only if nobody changed it
+(`ThemeFileCorrections`).
+A language selector uses the same approach (English, Italian, German, Spanish, French, Polish, Portuguese
 (Portugal), Portuguese (Brazil) and Japanese for the main toolbar and top-level editor actions - see
 that panel's own scope note in
 `Models/LocalizationService.cs`).
@@ -385,6 +391,10 @@ empty one, and an exemplar of zero bytes makes it drop that entry and all those 
 the next save would then delete. `DbpfFileReader` compares the entries with the file's own
 index and refuses to open such a file, naming the first entry that can't be read. It also
 refuses a file whose index puts an entry's data outside the file.
+
+`DbpfFileReader.Open` loads the whole package. To take one entry from a large file, such as a
+shared image from the game's own packages, use `DbpfFileReader.ReadEntry`, which reads only the
+index and that entry.
 
 ### Not yet covered
 

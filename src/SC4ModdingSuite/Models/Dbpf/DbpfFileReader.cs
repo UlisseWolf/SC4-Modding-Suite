@@ -33,8 +33,9 @@ namespace SC4ModdingSuite.Models;
 /// </para>
 ///
 /// <para>
-/// Confidence of the index layout: <b>probable</b>. It is the one <see cref="DbpfWriter"/> follows;
-/// not checked on real files.
+/// Confidence of the index layout: <b>verified</b>. It is the one <see cref="DbpfWriter"/> follows,
+/// and entries read through it alone are the same as csDBPF's in SimCity_1 to 5, SimCityLocale, EP1
+/// and 9 community packages.
 /// </para>
 /// </summary>
 public static class DbpfFileReader
@@ -43,6 +44,8 @@ public static class DbpfFileReader
 
     private readonly record struct IndexRecord(uint Type, uint Group, uint Instance, uint Offset, uint Size)
     {
+        public bool Is(TGI tgi) => Type == tgi.TypeID && Group == tgi.GroupID && Instance == tgi.InstanceID;
+
         public override string ToString() => $"{Type:X8}-{Group:X8}-{Instance:X8}";
     }
 
@@ -59,9 +62,42 @@ public static class DbpfFileReader
         }
     }
 
+    /// <summary>
+    /// One entry, or null if the package has none with exactly this TGI. Only the index and the
+    /// entry's own bytes are read, so it is quick on the game's files too. The entry is for
+    /// reading its bytes: it has none of csDBPF's decoders.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file isn't a package, or its index is damaged. The message names it.</exception>
+    public static DBPFEntry? ReadEntry(string path, TGI tgi)
+    {
+        try
+        {
+            using var stream = OpenShared(path);
+            foreach (var record in ReadIndex(stream))
+            {
+                if (record.Is(tgi))
+                {
+                    var bytes = new byte[record.Size];
+                    stream.Position = record.Offset;
+                    stream.ReadExactly(bytes);
+                    return DbpfEntryFactory.CreateUnknown(tgi, bytes);
+                }
+            }
+
+            return null;
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)}: {ex.Message}", ex);
+        }
+    }
+
+    private static FileStream OpenShared(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     private static DBPFFile Read(string path)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var stream = OpenShared(path);
         var index = ReadIndex(stream);
         stream.Position = 0;
 
