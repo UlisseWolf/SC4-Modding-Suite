@@ -25,7 +25,6 @@ selection_foreground = "#FFFFFF"
 
 listbox_background = "#FFFFFF"
 listboxitem_selected_background = "#000080"
-listboxitem_selected_foreground = "#FFFFFF"
 
 status_foreground = "#005000"
 danger_foreground = "#900000"

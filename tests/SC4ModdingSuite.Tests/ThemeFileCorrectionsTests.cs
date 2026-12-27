@@ -1,3 +1,4 @@
+using System.Text;
 using SC4ModdingSuite.Models;
 
 namespace SC4ModdingSuite.Tests;
@@ -6,59 +7,98 @@ namespace SC4ModdingSuite.Tests;
 /// Theme files are copied to the user's folder once and never overwritten, so a corrected
 /// colour has to be put in the copies people already have, without touching what they changed.
 /// </summary>
-[Collection(TestDataFolder.Shared)]
-public sealed class ThemeFileCorrectionsTests : IDisposable
+public sealed class ThemeFileCorrectionsTests
 {
+    // The user's note is saved as ANSI, as an old text editor does: E9 is not valid UTF-8.
     private const string OldWindows95 =
-        "# my note\r\nname = \"Windows 95\"\r\nstatus_foreground = \"#006600\" # green\r\ndanger_foreground = \"#AA0000\"\r\n";
+        "# ma couleur pr\u00E9f\u00E9r\u00E9e\r\nname = \"Windows 95\"\r\nstatus_foreground = \"#006600\" # green\r\ndanger_foreground = \"#AA0000\"";
 
-    private readonly string _file = Path.Combine(AppDataFolder.Root, "Themes", "windows95.toml");
-
-    // The next test gets the built-in file again.
-    public void Dispose() => File.Delete(_file);
-
-    private string AfterStart(string text)
+    private static string Write(TempFolder folder, string text)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-        File.WriteAllText(_file, text);
-        _ = new ThemeService();
-        return File.ReadAllText(_file);
+        var path = folder.File("windows95.toml");
+        File.WriteAllBytes(path, Encoding.Latin1.GetBytes(text));
+        return path;
+    }
+
+    private static string AfterCorrecting(TempFolder folder, string path)
+    {
+        ThemeFileCorrections.Apply(folder.Path);
+        return Encoding.Latin1.GetString(File.ReadAllBytes(path));
     }
 
     [Fact]
-    public void Old_colours_nobody_changed_are_corrected_and_the_rest_of_the_file_is_kept()
+    public void Old_colours_nobody_changed_are_corrected_and_every_other_byte_is_kept()
     {
-        var text = AfterStart(OldWindows95);
+        using var folder = new TempFolder();
+        var path = Write(folder, OldWindows95);
 
-        Assert.StartsWith(OldWindows95.Replace("#006600", "#005000").Replace("#AA0000", "#900000"), text);
+        Assert.Equal(OldWindows95.Replace("#006600", "#005000").Replace("#AA0000", "#900000"), AfterCorrecting(folder, path));
+        Assert.Empty(Directory.GetFiles(folder.Path, "*.tmp"));
     }
 
     [Fact]
     public void Colours_changed_by_the_user_are_kept()
     {
-        var text = AfterStart(OldWindows95.Replace("#006600", "#123456"));
+        using var folder = new TempFolder();
+        var path = Write(folder, OldWindows95.Replace("#006600", "#123456"));
 
-        Assert.Contains("status_foreground = \"#123456\"", text);
-        Assert.Contains("danger_foreground = \"#900000\"", text);
+        Assert.Equal(OldWindows95.Replace("#006600", "#123456").Replace("#AA0000", "#900000"), AfterCorrecting(folder, path));
     }
 
     [Fact]
     public void An_old_colour_chosen_again_after_the_correction_is_kept()
     {
-        var corrected = AfterStart(OldWindows95);
+        using var folder = new TempFolder();
+        var path = Write(folder, OldWindows95);
+        ThemeFileCorrections.Apply(folder.Path);
+        Write(folder, OldWindows95);
 
-        var text = AfterStart(corrected.Replace("#005000", "#006600"));
-
-        Assert.Contains("status_foreground = \"#006600\"", text);
+        Assert.Equal(OldWindows95, AfterCorrecting(folder, path));
     }
 
     [Fact]
-    public void A_new_copy_already_has_the_corrected_colours()
+    public void A_file_with_nothing_to_correct_is_not_written()
     {
-        File.Delete(_file);
-        _ = new ThemeService();
+        using var folder = new TempFolder();
+        var path = Write(folder, "status_foreground = \"#123456\"");
+        var longAgo = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, longAgo);
 
-        var theme = ThemeDefinitionParser.Parse("windows95", File.ReadAllText(_file));
-        Assert.Equal(("#005000", "#900000", "#FFFFFF"), (theme.StatusForeground, theme.DangerForeground, theme.ListBoxItemSelectedForeground!));
+        ThemeFileCorrections.Apply(folder.Path);
+
+        Assert.Equal(longAgo, File.GetLastWriteTimeUtc(path));
+    }
+
+    /// <summary>This runs before the first window: an exception here means the application does not start.</summary>
+    [Fact]
+    public void A_file_that_can_not_be_read_stops_nothing_and_is_tried_again_at_the_next_start()
+    {
+        using var folder = new TempFolder();
+        var path = Write(folder, OldWindows95);
+        var other = folder.File("corporatewave.toml");
+        File.WriteAllText(other, "selection_background = \"#4F8C82\"");
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            ThemeFileCorrections.Apply(folder.Path);
+            Assert.Contains("#437A71", File.ReadAllText(other));
+        }
+
+        Assert.Contains("#005000", AfterCorrecting(folder, path));
+    }
+
+    [Fact]
+    public void A_read_only_file_is_left_alone()
+    {
+        using var folder = new TempFolder();
+        var path = Write(folder, OldWindows95);
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.Equal(OldWindows95, AfterCorrecting(folder, path));
+        }
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
     }
 }
