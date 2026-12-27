@@ -40,7 +40,7 @@ public sealed partial class MainWindowViewModel
         {
             if (param is UiPreviewControl.MoveRequest move)
             {
-                MoveUiNode(move.Node, move.Left, move.Top, move.IsKeyboard);
+                MoveUiNode(move.Node, move.DeltaX, move.DeltaY, move.IsKeyboard);
             }
         });
         ResizeUiNodeCommand = new RelayCommand(param =>
@@ -651,35 +651,21 @@ public sealed partial class MainWindowViewModel
         return new Avalonia.Media.Color(255, r, g, b);
     }
 
-    /// <summary>Called from UiPreviewControl when a box is dragged - writes the new position straight back into that node's "area" prop, live (Ilive Reader's own preview is read-only; this adds real drag-to-reposition on top).</summary>
+    /// <summary>
+    /// Called from UiPreviewControl when a box is dragged or moved with the arrow keys (Ilive
+    /// Reader's own preview is read-only). Like <see cref="ResizeUiNode"/> it gets the distance:
+    /// writing the box's position in the preview made nested boxes and whole dialogs jump.
+    /// </summary>
     /// <param name="isKeyboard">Moved by an arrow key: a key held down is one step for UNDO, while every drag is its own.</param>
-    public void MoveUiNode(UiLegacyNode node, int newLeft, int newTop, bool isKeyboard = false)
+    public void MoveUiNode(UiLegacyNode node, int deltaX, int deltaY, bool isKeyboard = false)
     {
         if (!isKeyboard)
         {
             _uiHistory?.StartNewStep();
         }
 
-        var area = ParseRect(node.GetProp("area"));
-        var width = area.Width;
-        var height = area.Height;
-        var newArea = UiValueFormat.FormatRect(newLeft, newTop, newLeft + width, newTop + height);
-
-        var existing = node.Properties.FirstOrDefault(p => p.Key == "area");
-        if (existing is not null)
-        {
-            existing.Value = newArea;
-        }
-        else
-        {
-            node.Properties.Add(new UiLegacyProp { Key = "area", Value = newArea });
-        }
-
-        if (SelectedUiNode?.Node == node)
-        {
-            RefreshUiProperties();
-        }
-
+        var (left, top, right, bottom) = UiValueFormat.ParseRect(node.GetProp("area"));
+        node.SetProp("area", UiValueFormat.FormatRect(left + deltaX, top + deltaY, right + deltaX, bottom + deltaY));
         RefreshUiPreview();
         if (!isKeyboard)
         {

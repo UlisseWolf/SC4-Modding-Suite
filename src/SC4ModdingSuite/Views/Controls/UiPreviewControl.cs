@@ -19,7 +19,7 @@ namespace SC4ModdingSuite.Views;
 /// that Ilive Reader's own read-only preview never had). Draws each <see cref="PreviewBox"/>
 /// as a filled/outlined rect with its caption; click selects the node (same node the Lot
 /// Grid Editor pattern uses - selection drives the Prop/Value grid), drag moves it and
-/// writes the new position straight back into that node's "area" prop via MoveCommand.
+/// adds the distance to that node's "area" prop via MoveCommand.
 /// Dragging an edge or a corner of the selected box resizes it, via ResizeCommand.
 /// </summary>
 public sealed class UiPreviewControl : Control
@@ -52,8 +52,12 @@ public sealed class UiPreviewControl : Control
     /// every click) so clicking something to select/move it doesn't also pop a dialog over it.</summary>
     public event EventHandler<UiLegacyNode>? NodeClicked;
 
-    /// <summary>The node was moved to this position, by dragging it or with the arrow keys.</summary>
-    public sealed record MoveRequest(UiLegacyNode Node, int Left, int Top, bool IsKeyboard);
+    /// <summary>
+    /// The node was moved by this distance, by dragging it or with the arrow keys. Never a
+    /// position: the preview starts at the dialog's corner, while the file's areas are relative
+    /// to the parent.
+    /// </summary>
+    public sealed record MoveRequest(UiLegacyNode Node, int DeltaX, int DeltaY, bool IsKeyboard);
 
     /// <summary>Executed with a <see cref="MoveRequest"/> once a drag ends, and for every arrow key.</summary>
     public static readonly StyledProperty<ICommand?> MoveCommandProperty =
@@ -97,7 +101,6 @@ public sealed class UiPreviewControl : Control
 
     private PreviewBox? _dragging;
     private AvPoint _dragStartPointer;
-    private PixelRect _dragStartArea;
     private bool _dragged;
 
     /// <summary>The edges of the selected box being dragged; None while a box is moved instead.</summary>
@@ -220,7 +223,6 @@ public sealed class UiPreviewControl : Control
         _resizeDelta = default;
         _dragging = _resizedEdges == UiBoxEdges.None ? HitTest(pos) : SelectedBox();
         _dragStartPointer = pos;
-        _dragStartArea = _dragging?.Area ?? default;
         _dragged = false;
         // Avalonia's own multi-click tracking (time/distance threshold between presses) -
         // 2 here means this press was recognized as the second half of a double-click.
@@ -277,9 +279,7 @@ public sealed class UiPreviewControl : Control
             {
                 var pos = e.GetPosition(this);
                 var delta = pos - _dragStartPointer;
-                var newLeft = _dragStartArea.X + (int)delta.X;
-                var newTop = _dragStartArea.Y + (int)delta.Y;
-                var parameter = new MoveRequest(box.Node, newLeft, newTop, IsKeyboard: false);
+                var parameter = new MoveRequest(box.Node, (int)delta.X, (int)delta.Y, IsKeyboard: false);
                 if (MoveCommand?.CanExecute(parameter) == true)
                 {
                     MoveCommand.Execute(parameter);
@@ -385,15 +385,13 @@ public sealed class UiPreviewControl : Control
 
         var step = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10 : 1;
 
-        var box = boxes.FirstOrDefault(b => b.Node == node);
-        if (box is null)
+        // An element hidden in the preview, or without an area, is not moved.
+        if (boxes.All(b => b.Node != node))
         {
             return;
         }
 
-        var newLeft = box.Area.X + dx * step;
-        var newTop = box.Area.Y + dy * step;
-        var parameter = new MoveRequest(node, newLeft, newTop, IsKeyboard: true);
+        var parameter = new MoveRequest(node, dx * step, dy * step, IsKeyboard: true);
         if (MoveCommand?.CanExecute(parameter) == true)
         {
             MoveCommand.Execute(parameter);
