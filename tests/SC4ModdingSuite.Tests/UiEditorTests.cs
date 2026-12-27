@@ -2,6 +2,7 @@ using System.Text;
 using csDBPF;
 using SC4ModdingSuite.Models;
 using SC4ModdingSuite.ViewModels;
+using SC4ModdingSuite.Views;
 
 namespace SC4ModdingSuite.Tests;
 
@@ -115,6 +116,37 @@ public sealed class UiEditorTests
         Assert.Equal(expected, savedText);
     }
 
+    /// <summary>
+    /// The preview's coordinates were written into the file: this picture jumped from (5,6) to
+    /// (28,32), and the dialog from (500,400) to (4,5).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Moving_a_box_adds_only_the_distance_to_the_file(bool isKeyboard)
+    {
+        const string text =
+            "<LEGACY iid=IGZWinGen area=(500,400,800,600) >\r\n<CHILDREN>\r\n"
+            + "   <LEGACY iid=IGZWinGen area=(20,30,280,180) >\r\n   <CHILDREN>\r\n"
+            + "      <LEGACY iid=IGZWinBMP area=(5,6,50,60) image={1,2} >\r\n   </CHILDREN>\r\n</CHILDREN>\r\n";
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder, text);
+        var dialog = viewModel.UiRootNodes[0].Node;
+        var picture = viewModel.UiRootNodes[0].Children[0].Children[0].Node;
+        Assert.Equal((25, 36, 45, 54), BoxOf(viewModel, picture));
+
+        viewModel.MoveUiNodeCommand.Execute(new UiPreviewControl.MoveRequest(picture, 3, -4, isKeyboard));
+        Assert.Equal((28, 32, 45, 54), BoxOf(viewModel, picture));
+        viewModel.MoveUiNodeCommand.Execute(new UiPreviewControl.MoveRequest(dialog, 4, 5, isKeyboard));
+
+        viewModel.SaveUiEditorCommand.Execute(null);
+        viewModel.SaveInPlace();
+        var saved = TestPackages.Entry(DbpfFileReader.Open(folder.File("a.dat")), Ui);
+        var expected = UiLegacyParser.Encode(UiLegacyParser.Parse(text))
+            .Replace("(5,6,50,60)", "(8,2,53,56)").Replace("(500,400,800,600)", "(504,405,804,605)");
+        Assert.Equal(expected, Encoding.UTF8.GetString(RawEntryBytes.GetDecompressed(saved)!));
+    }
+
     [Fact]
     public void Dragging_an_edge_updates_the_fields_of_the_selected_node()
     {
@@ -177,12 +209,14 @@ public sealed class UiEditorTests
 
         viewModel.ResizeUiNode(label, UiBoxEdges.Right, 5, 0);
         viewModel.ResizeUiNode(label, UiBoxEdges.Right, 5, 0);
-        viewModel.MoveUiNode(label, 20, 90);
-        viewModel.MoveUiNode(label, 30, 90);
-        foreach (var left in new[] { 31, 32, 33 })
+        viewModel.MoveUiNode(label, 15, 10);
+        viewModel.MoveUiNode(label, 10, 0);
+        for (var key = 0; key < 3; key++)
         {
-            viewModel.MoveUiNode(label, left, 90, isKeyboard: true);
+            viewModel.MoveUiNode(label, 1, 0, isKeyboard: true);
         }
+
+        Assert.Equal((33, 90, 55, 20), BoxOf(viewModel, label));
 
         foreach (var expected in new[] { (30, 90, 55, 20), (20, 90, 55, 20), (5, 80, 55, 20), (5, 80, 50, 20), (5, 80, 45, 20) })
         {
