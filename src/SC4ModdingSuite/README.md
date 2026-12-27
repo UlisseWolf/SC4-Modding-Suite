@@ -80,7 +80,9 @@ a hex+ASCII dump.
   left, top, width and height, like in Ilive Reader: left and top move the box, width and height
   resize it. The "ALL ELEMENTS" view shows the stored text.
 - In the preview, dragging an edge or a corner of the selected box resizes it (`UiBoxResize`);
-  dragging anywhere else moves a box. The size is written when the button is released.
+  dragging anywhere else moves a box. The size is written when the button is released. The
+  file gets the distance dragged, because its areas are relative to the parent and the preview's
+  are not.
 - **UNDO** / **REDO** (`UiEditHistory`) cover every edit of the layout, up to 100 steps; keys
   typed quickly in one property, or arrow keys that move a box, count as one. SAVE and
   selecting another entry start again.
