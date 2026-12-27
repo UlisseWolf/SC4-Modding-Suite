@@ -67,6 +67,12 @@ lua_run = "▶ EXECUTAR"
 lua_clear_output = "LIMPAR SAÍDA"
 lua_save = "SALVAR"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "DESFAZER"
+ui_undo_tooltip = "Desfaz a última alteração deste layout. O histórico recomeça quando o layout é salvo na sua entrada ou quando outra entrada é selecionada."
+ui_redo = "REFAZER"
+ui_redo_tooltip = "Refaz a última alteração desfeita"
+
 # --- Editor T21 (Views/DbpfWorkspaceView.axaml, modo "T21 Editor") ---
 t21_apply_iid = "APLICAR IID"
 t21_add = "ADICIONAR"

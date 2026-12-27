@@ -138,6 +138,10 @@
                 <Button Content="REMOVE NODE" Command="{Binding RemoveUiNodeCommand}" Classes="danger" Margin="0,0,8,4" />
                 <Button Content="ALL ELEMENTS..." Click="OnShowUiElementsGridClick" Margin="0,0,8,4"
                         ToolTip.Tip="Spreadsheet-style view of every element at once (Ilive Reader's own CFormUI grid) - quick bulk editing of Id/Caption/Area/FillColor across the whole tree" />
+                <Button Content="{Binding LocalizationService.UiUndo}" Command="{Binding UndoUiCommand}" Margin="0,0,8,4"
+                        ToolTip.Tip="{Binding LocalizationService.UiUndoTooltip}" />
+                <Button Content="{Binding LocalizationService.UiRedo}" Command="{Binding RedoUiCommand}" Margin="0,0,8,4"
+                        ToolTip.Tip="{Binding LocalizationService.UiRedoTooltip}" />
                 <Button Content="SAVE" Command="{Binding SaveUiEditorCommand}" FontWeight="Bold" Margin="0,0,0,4"
                         ToolTip.Tip="Writes this whole element tree back into the entry (still needs the main Save/Save As to write the package to disk)" />
             </WrapPanel>

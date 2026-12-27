@@ -147,6 +147,11 @@ public sealed class LocalizationService : INotifyPropertyChanged
     public string LuaClearOutput => Get("lua_clear_output");
     public string LuaSave => Get("lua_save");
 
+    public string UiUndo => Get("ui_undo");
+    public string UiUndoTooltip => Get("ui_undo_tooltip");
+    public string UiRedo => Get("ui_redo");
+    public string UiRedoTooltip => Get("ui_redo_tooltip");
+
     // --- T21 Editor (Views/DbpfWorkspaceView.axaml, "T21 Editor" mode) - only the
     // action buttons are localized, same scope as the LUA Editor above; the panel's
     // field labels/headers/tooltips stay hardcoded English, matching how the UI/S3D/

@@ -27,6 +27,10 @@
                     ToolTip.Tip="Adds a new child element under this one. Opens a picker to start from an already-configured element instead of a bare placeholder." />
             <Button Content="REMOVE NODE" Command="{Binding RemoveNodeCommand}" Classes="danger" Margin="0,0,8,4"
                     ToolTip.Tip="Removes this element (and any children it has)" />
+            <Button Content="{Binding LocalizationService.UiUndo}" Command="{Binding UndoCommand}" Margin="0,0,8,4"
+                    ToolTip.Tip="{Binding LocalizationService.UiUndoTooltip}" />
+            <Button Content="{Binding LocalizationService.UiRedo}" Command="{Binding RedoCommand}" Margin="0,0,8,4"
+                    ToolTip.Tip="{Binding LocalizationService.UiRedoTooltip}" />
             <Button Content="REFRESH PREVIEW" Command="{Binding RefreshPreviewCommand}" Margin="0,0,0,4"
                     ToolTip.Tip="Property edits already refresh the preview as you type - use this to force a refresh anyway" />
         </WrapPanel>

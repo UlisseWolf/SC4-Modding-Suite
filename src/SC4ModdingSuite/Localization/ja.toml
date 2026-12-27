@@ -66,6 +66,12 @@ lua_run = "▶ 実行"
 lua_clear_output = "出力をクリア"
 lua_save = "保存"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "元に戻す"
+ui_undo_tooltip = "このレイアウトの最後の変更を元に戻します。レイアウトをエントリに保存するか、別のエントリを選択すると、履歴は最初からになります。"
+ui_redo = "やり直し"
+ui_redo_tooltip = "最後に元に戻した変更をやり直します"
+
 # --- T21 エディター (Views/DbpfWorkspaceView.axaml, "T21 Editor" モード) ---
 t21_apply_iid = "IID を適用"
 t21_add = "追加"

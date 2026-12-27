@@ -52,7 +52,10 @@ public sealed class UiPreviewControl : Control
     /// every click) so clicking something to select/move it doesn't also pop a dialog over it.</summary>
     public event EventHandler<UiLegacyNode>? NodeClicked;
 
-    /// <summary>Executed with (UiLegacyNode Node, int Left, int Top) once a drag ends.</summary>
+    /// <summary>The node was moved to this position, by dragging it or with the arrow keys.</summary>
+    public sealed record MoveRequest(UiLegacyNode Node, int Left, int Top, bool IsKeyboard);
+
+    /// <summary>Executed with a <see cref="MoveRequest"/> once a drag ends, and for every arrow key.</summary>
     public static readonly StyledProperty<ICommand?> MoveCommandProperty =
         AvaloniaProperty.Register<UiPreviewControl, ICommand?>(nameof(MoveCommand));
 
@@ -276,7 +279,7 @@ public sealed class UiPreviewControl : Control
                 var delta = pos - _dragStartPointer;
                 var newLeft = _dragStartArea.X + (int)delta.X;
                 var newTop = _dragStartArea.Y + (int)delta.Y;
-                var parameter = (box.Node, newLeft, newTop);
+                var parameter = new MoveRequest(box.Node, newLeft, newTop, IsKeyboard: false);
                 if (MoveCommand?.CanExecute(parameter) == true)
                 {
                     MoveCommand.Execute(parameter);
@@ -390,7 +393,7 @@ public sealed class UiPreviewControl : Control
 
         var newLeft = box.Area.X + dx * step;
         var newTop = box.Area.Y + dy * step;
-        var parameter = (node, newLeft, newTop);
+        var parameter = new MoveRequest(node, newLeft, newTop, IsKeyboard: true);
         if (MoveCommand?.CanExecute(parameter) == true)
         {
             MoveCommand.Execute(parameter);

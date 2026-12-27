@@ -67,6 +67,12 @@ lua_run = "▶ AUSFÜHREN"
 lua_clear_output = "AUSGABE LÖSCHEN"
 lua_save = "SPEICHERN"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "RÜCKGÄNGIG"
+ui_undo_tooltip = "Macht die letzte Änderung an diesem Layout rückgängig. Der Verlauf beginnt neu, wenn das Layout in seinem Eintrag gespeichert oder ein anderer Eintrag ausgewählt wird."
+ui_redo = "WIEDERHOLEN"
+ui_redo_tooltip = "Führt die zuletzt rückgängig gemachte Änderung erneut aus"
+
 # --- T21-Editor (Views/DbpfWorkspaceView.axaml, Modus "T21 Editor") ---
 t21_apply_iid = "IID ANWENDEN"
 t21_add = "HINZUFÜGEN"
