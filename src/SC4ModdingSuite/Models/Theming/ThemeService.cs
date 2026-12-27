@@ -34,12 +34,45 @@ public sealed class ThemeService
     /// <summary>Theme applied when the requested key can't be resolved, instead of ever falling back to plain Fluent.</summary>
     public const string FallbackThemeKey = "bloomberg";
 
+    /// <summary>What WCAG 2 (level AA) asks for text of normal size.</summary>
+    private const double ReadableContrast = 4.5;
+
+    /// <summary>
+    /// The names FluentTheme and the DataGrid give to the background of a selected row, in every
+    /// state. Left alone they use the accent colour chosen in Windows, so whether the text could
+    /// be read depended on the computer. A Setter in <c>Styles/AppTheme.axaml</c> doesn't reach
+    /// them: these colours are set inside the controls' templates.
+    /// </summary>
+    private static readonly string[] SelectedRowBackgrounds =
+    {
+        // ListBox
+        "SystemControlHighlightListAccentLowBrush", "SystemControlHighlightListAccentMediumBrush", "SystemControlHighlightListAccentHighBrush",
+        "ComboBoxItemBackgroundSelected", "ComboBoxItemBackgroundSelectedPointerOver", "ComboBoxItemBackgroundSelectedPressed",
+        "TreeViewItemBackgroundSelected", "TreeViewItemBackgroundSelectedPointerOver", "TreeViewItemBackgroundSelectedPressed",
+        "DataGridRowSelectedBackgroundBrush", "DataGridRowSelectedHoveredBackgroundBrush",
+        "DataGridRowSelectedUnfocusedBackgroundBrush", "DataGridRowSelectedHoveredUnfocusedBackgroundBrush",
+    };
+
+    /// <summary>The DataGrid draws its colours half transparent, which would make them another colour.</summary>
+    private static readonly string[] SelectedRowOpacities =
+    {
+        "DataGridRowSelectedBackgroundOpacity", "DataGridRowSelectedHoveredBackgroundOpacity",
+        "DataGridRowSelectedUnfocusedBackgroundOpacity", "DataGridRowSelectedHoveredUnfocusedBackgroundOpacity",
+    };
+
+    /// <summary>The label of a ticked check box, which FluentTheme would draw black or white.</summary>
+    private static readonly string[] TickedLabels =
+    {
+        "CheckBoxForegroundChecked", "CheckBoxForegroundCheckedPointerOver", "CheckBoxForegroundCheckedPressed",
+    };
+
     private readonly string _folder;
     private IStyle? _appliedStyle;
 
     public ThemeService()
     {
         _folder = Path.Combine(AppDataFolder.Root, "Themes");
+        ThemeFileCorrections.Apply(_folder);
         EmbeddedResourceSeeder.SeedFolder(_folder, "Themes");
     }
 
@@ -102,12 +135,27 @@ public sealed class ThemeService
         SetBrush(app, "ThemeSelectionForeground", def.SelectionForeground);
         SetBrush(app, "ThemeListBoxBackground", def.ListBoxBackground);
         SetBrush(app, "ThemeListBoxItemSelectedBackground", def.ListBoxItemSelectedBackground);
+        SetBrush(app, "ThemeListBoxItemSelectedForeground", SelectedRowText(def));
         SetBrush(app, "ThemeStatusForeground", def.StatusForeground);
         SetBrush(app, "ThemeDangerForeground", def.DangerForeground);
         SetBrush(app, "ThemeHeaderBackground", def.HeaderBackground);
         SetBrush(app, "ThemeHeaderForeground", def.HeaderForeground);
         SetBrush(app, "ThemeAlternatingRowBackground", def.AlternatingRowBackground);
         SetBrush(app, "ThemeGridLines", def.GridLines);
+        foreach (var name in SelectedRowBackgrounds)
+        {
+            SetBrush(app, name, def.ListBoxItemSelectedBackground);
+        }
+
+        foreach (var name in SelectedRowOpacities)
+        {
+            app.Resources[name] = 1.0;
+        }
+
+        foreach (var name in TickedLabels)
+        {
+            SetBrush(app, name, def.WindowForeground);
+        }
 
         var style = new StyleInclude(new Uri("avares://SC4ModdingSuite/"))
         {
@@ -127,12 +175,49 @@ public sealed class ThemeService
     public static ThemeVariant VariantFor(ThemeDefinition theme) =>
         Color.TryParse(theme.WindowBackground, out var background)
         && Color.TryParse(theme.WindowForeground, out var text)
-        && Brightness(background) > Brightness(text)
+        && Luminance(background) > Luminance(text)
             ? ThemeVariant.Light
             : ThemeVariant.Dark;
 
-    /// <summary>As the eye sees it (ITU-R BT.601 weights): green counts most, blue least.</summary>
-    private static double Brightness(Color color) => 0.299 * color.R + 0.587 * color.G + 0.114 * color.B;
+    /// <summary>
+    /// The text colour of a selected row: the theme's own, or its normal text if that can be read
+    /// there, or else black or white. Themes people made before the key existed get a readable one.
+    /// </summary>
+    public static string SelectedRowText(ThemeDefinition theme)
+    {
+        if (theme.ListBoxItemSelectedForeground is { } chosen && Color.TryParse(chosen, out _))
+        {
+            return chosen;
+        }
+
+        if (!Color.TryParse(theme.ListBoxItemSelectedBackground, out var row)
+            || (Color.TryParse(theme.WindowForeground, out var text) && Contrast(text, row) >= ReadableContrast))
+        {
+            return theme.WindowForeground;
+        }
+
+        return Contrast(Colors.White, row) > Contrast(Colors.Black, row) ? "#FFFFFF" : "#000000";
+    }
+
+    /// <summary>From 1 (the same colour) to 21 (black and white), as WCAG 2 defines it.</summary>
+    public static double Contrast(Color one, Color other)
+    {
+        const double glare = 0.05;
+        var (a, b) = (Luminance(one), Luminance(other));
+        return (Math.Max(a, b) + glare) / (Math.Min(a, b) + glare);
+    }
+
+    /// <summary>How bright the eye sees a colour, from 0 to 1 (WCAG 2, "relative luminance").</summary>
+    private static double Luminance(Color color)
+    {
+        static double Linear(byte channel)
+        {
+            var value = channel / 255.0;
+            return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+    }
 
     private ThemeDefinition? TryLoad(string key)
     {
