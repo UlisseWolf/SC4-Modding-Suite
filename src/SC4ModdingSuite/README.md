@@ -119,7 +119,9 @@ files you can edit or extend — "Bloomberg Terminal" (black/amber), "Ilive Clas
 (period-appropriate light grey), "Corporatewave" (nostalgic 80s/90s corporate pastels),
 "Synthwave — Miami 1984" (Outrun neon), "IBM 3270" (green phosphor terminal), "Windows 95",
 and four color-vision-deficiency themes (protanopia, deuteranopia, tritanopia,
-achromatopsia) designed around the Okabe-Ito accessible color palette. A language selector
+achromatopsia) designed around the Okabe-Ito accessible color palette. What a palette has no
+color for, such as tree arrows and disabled buttons, follows Avalonia's light or dark theme,
+chosen by whether the palette's background is brighter than its text. A language selector
 uses the same approach (English, Italian, German, Spanish, French, Polish, Portuguese
 (Portugal), Portuguese (Brazil) and Japanese for the main toolbar and top-level editor actions - see
 that panel's own scope note in
