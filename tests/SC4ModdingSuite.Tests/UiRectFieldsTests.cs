@@ -80,6 +80,21 @@ public sealed class UiRectFieldsTests
         Assert.StartsWith("(10,-2147483648,", area.Value);
     }
 
+    [Theory]
+    [InlineData(99999999999)]
+    [InlineData(-99999999999)]
+    public void A_position_too_large_keeps_the_size(long position)
+    {
+        var area = Area("(18,46,267,70)");
+        area.RectLeft = position;
+        area.RectTop = position;
+        Assert.Equal((249m, 24m), (area.RectWidth, area.RectHeight));
+
+        area.RectLeft = 18;
+        area.RectTop = 46;
+        Assert.Equal("(18,46,267,70)", area.Value);
+    }
+
     [Fact]
     public void Numbers_are_written_the_same_way_in_every_culture()
     {
