@@ -47,8 +47,7 @@ public sealed class UiEditorTests
     }
 
     /// <summary>
-    /// The preview showed the value before the last key: 14 when 145 was typed, and an empty box
-    /// when 68 was typed as the bottom, because 6 is above the top.
+    /// The preview showed the value before the last key: 14 when 145 was typed.
     /// </summary>
     [Fact]
     public void The_preview_follows_every_key_typed_in_a_property()
@@ -62,13 +61,13 @@ public sealed class UiEditorTests
         foreach (var typed in new[] { 1, 14, 145 })
         {
             area.RectLeft = typed;
-            Assert.Equal((typed, 46, 267 - typed, 24), BoxOf(viewModel, picture));
+            Assert.Equal((typed, 46, 249, 24), BoxOf(viewModel, picture));
         }
 
-        foreach (var typed in new[] { 6, 68 })
+        foreach (var typed in new[] { 2, 22 })
         {
-            area.RectBottom = typed;
-            Assert.Equal((145, 46, 122, typed - 46), BoxOf(viewModel, picture));
+            area.RectHeight = typed;
+            Assert.Equal((145, 46, 249, typed), BoxOf(viewModel, picture));
         }
     }
 
