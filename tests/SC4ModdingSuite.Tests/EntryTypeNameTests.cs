@@ -72,6 +72,7 @@ public sealed class EntryTypeNameTests
         Assert.Equal(inTheList, new EntryItemViewModel(entry).EntryType);
         Assert.Equal(elsewhere, new DatCompareRowViewModel { EntryA = entry }.LeftType);
         Assert.Equal(elsewhere, new DatCompareRowViewModel { EntryB = entry }.RightType);
+        Assert.Contains($"Entry type: {elsewhere}{Environment.NewLine}Entry detail: {elsewhere}{Environment.NewLine}", EntryDescriber.Describe(entry, null));
     }
 
     [Fact]
