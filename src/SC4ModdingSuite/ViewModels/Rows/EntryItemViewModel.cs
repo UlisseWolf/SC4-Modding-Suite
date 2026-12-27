@@ -76,14 +76,14 @@ public sealed class EntryItemViewModel : ViewModelBase
         InstanceHex = $"0x{tgi.InstanceID:X8}";
 
         // Trust csDBPF's own TGI.GetEntryType()/GetEntryDetail() where it has a name; the other
-        // types, such as TRK, are in KnownFormats. Type ID 0x00000000 is the legitimate,
-        // documented Type ID for SC4 "UI" entries (csDBPF's own DBPFTGI.UI / DBPFEntryUI), not
+        // types, such as TRK, are in KnownFormats, which also tells a WAV from an LTEXT by its data.
+        // Type ID 0x00000000 is the legitimate, documented Type ID for SC4 "UI" entries (csDBPF's own DBPFTGI.UI / DBPFEntryUI), not
         // a "blank/unknown" marker. An earlier version of this app incorrectly force-labeled
         // it "Unknown".
         var detail = tgi.GetEntryDetail();
         var general = tgi.GetEntryType();
         EntryType = RadioStationPack.TryGetTypeName(tgi.TypeID)
-            ?? KnownFormats.TryGetNameMissingInCsDbpf(tgi)
+            ?? KnownFormats.TryGetNameMissingInCsDbpf(Entry)
             ?? (string.IsNullOrEmpty(detail) ? general : $"{general} / {detail}");
 
         SizeBytes = StoredEntrySize.Of(Entry);

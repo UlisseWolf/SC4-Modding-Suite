@@ -70,10 +70,14 @@ internal static partial class DbpfTools
         };
     }
 
+    /// <summary>The type name every tool gives an entry: this app's longer one, or the one the entry list shows.</summary>
+    private static string ClassifiedType(DBPFEntry entry) =>
+        KnownFormats.TryGetName(entry.TGI.TypeID) ?? KnownFormats.GetTypeName(entry);
+
     private static JsonObject EntrySummary(DBPFEntry entry) => new()
     {
         ["tgi"] = ToolHelpers.TgiText(entry.TGI),
-        ["classifiedType"] = KnownFormats.TryGetName(entry.TGI.TypeID) ?? entry.TGI.GetEntryType().ToString(),
+        ["classifiedType"] = ClassifiedType(entry),
         ["sizeBytes"] = entry.ByteData?.Length ?? 0,
         ["compressed"] = entry.IsCompressed,
     };
@@ -87,7 +91,7 @@ internal static partial class DbpfTools
         var counts = new Dictionary<string, int>();
         foreach (var entry in service.Entries)
         {
-            var label = KnownFormats.TryGetName(entry.TGI.TypeID) ?? entry.TGI.GetEntryType().ToString();
+            var label = ClassifiedType(entry);
             counts[label] = counts.GetValueOrDefault(label) + 1;
         }
 

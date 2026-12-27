@@ -76,9 +76,21 @@ public static class KnownFormats
     /// does. csDBPF calls TRK, HLS, TLO, LUA, RUL and others "BLANK / BLANKTGI", as if they
     /// were not recognized. Checked with the committed csDBPF.dll.
     /// </summary>
-    public static string? TryGetNameMissingInCsDbpf(TGI tgi) =>
+    private static string? TryGetNameMissingInCsDbpf(TGI tgi) =>
         tgi.GetEntryType() == CsDbpfUnknownType ? TryGetName(tgi.TypeID) : null;
 
-    /// <summary>The entry's general type name: csDBPF's, or this app's where csDBPF has none.</summary>
-    public static string GetTypeName(TGI tgi) => TryGetNameMissingInCsDbpf(tgi) ?? tgi.GetEntryType();
+    /// <summary>
+    /// The entry's general type name: csDBPF's, or this app's where csDBPF has none or is wrong.
+    /// It takes the entry and not only its TGI, because WAV, LTEXT and LEV share a Type ID and
+    /// only the data tells them apart (see <see cref="EntryTypeClassifier.TryGetSharedTypeName"/>).
+    /// </summary>
+    public static string GetTypeName(DBPFEntry entry) =>
+        EntryTypeClassifier.TryGetSharedTypeName(entry) ?? TryGetNameMissingInCsDbpf(entry.TGI) ?? entry.TGI.GetEntryType();
+
+    /// <summary>The name <see cref="GetTypeName(DBPFEntry)"/> gives, or null if csDBPF gives the same one.</summary>
+    public static string? TryGetNameMissingInCsDbpf(DBPFEntry entry)
+    {
+        var name = GetTypeName(entry);
+        return name == entry.TGI.GetEntryType() ? null : name;
+    }
 }
