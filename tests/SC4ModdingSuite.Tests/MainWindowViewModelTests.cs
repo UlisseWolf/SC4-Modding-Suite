@@ -310,7 +310,8 @@ public sealed class MainWindowViewModelTests
 
     [Theory]
     [InlineData("", false)] // written by a version that made zero IDs random
-    [InlineData("\"ReaderVersion\":1,", true)]
+    [InlineData("\"ReaderVersion\":1,", false)] // written by a version that gave uncompressed entries size 0
+    [InlineData("\"ReaderVersion\":2,", true)]
     public void An_old_index_cache_is_not_used(string version, bool isUsed)
     {
         using var folder = new TempFolder();

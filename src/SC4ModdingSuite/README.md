@@ -354,6 +354,12 @@ them. A text that is edited is saved as a standard LTEXT; the others keep their 
 exception is a Poedit import: a `.po` file doesn't keep `\r`, so an existing text with Windows
 line endings counts as edited.
 
+### Types and sizes csDBPF doesn't know
+
+csDBPF calls TRK, HLS, TLO, LUA, RUL and other types `BLANK / BLANKTGI`: their names come from
+`KnownFormats`. Its `GetSize()` answers 0 for every uncompressed entry read from a file:
+`StoredEntrySize` counts the stored bytes instead.
+
 ### Files csDBPF can't read whole
 
 csDBPF hides every error while it opens a file. A file that isn't a DBPF package looks like an

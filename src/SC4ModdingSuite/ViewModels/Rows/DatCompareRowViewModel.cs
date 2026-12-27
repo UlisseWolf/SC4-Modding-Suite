@@ -1,4 +1,5 @@
 using csDBPF;
+using SC4ModdingSuite.Models;
 
 namespace SC4ModdingSuite.ViewModels;
 
@@ -23,12 +24,12 @@ public sealed class DatCompareRowViewModel
     public DatCompareResult Result { get; init; }
 
     public string LeftTgi => EntryA is null ? string.Empty : FormatTgi(EntryA.TGI);
-    public string LeftType => EntryA is null ? string.Empty : EntryA.TGI.GetEntryType();
-    public string LeftSize => EntryA is null ? string.Empty : $"{EntryA.GetSize():N0} B";
+    public string LeftType => EntryA is null ? string.Empty : KnownFormats.GetTypeName(EntryA.TGI);
+    public string LeftSize => EntryA is null ? string.Empty : $"{StoredEntrySize.Of(EntryA):N0} B";
 
     public string RightTgi => EntryB is null ? string.Empty : FormatTgi(EntryB.TGI);
-    public string RightType => EntryB is null ? string.Empty : EntryB.TGI.GetEntryType();
-    public string RightSize => EntryB is null ? string.Empty : $"{EntryB.GetSize():N0} B";
+    public string RightType => EntryB is null ? string.Empty : KnownFormats.GetTypeName(EntryB.TGI);
+    public string RightSize => EntryB is null ? string.Empty : $"{StoredEntrySize.Of(EntryB):N0} B";
 
     public string ResultLabel => Result switch
     {
