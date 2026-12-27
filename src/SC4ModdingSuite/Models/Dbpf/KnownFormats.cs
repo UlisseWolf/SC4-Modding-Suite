@@ -81,4 +81,18 @@ public static class KnownFormats
 
     /// <summary>The entry's general type name: csDBPF's, or this app's where csDBPF has none.</summary>
     public static string GetTypeName(TGI tgi) => TryGetNameMissingInCsDbpf(tgi) ?? tgi.GetEntryType();
+
+    /// <summary>
+    /// Same, looking at the data where the TGI is not enough: WAV, LTEXT and LEV share a Type ID
+    /// (see <see cref="EntryTypeClassifier.TryGetSharedTypeName"/>).
+    /// </summary>
+    public static string GetTypeName(DBPFEntry entry) =>
+        EntryTypeClassifier.TryGetSharedTypeName(entry) ?? GetTypeName(entry.TGI);
+
+    /// <summary>The name <see cref="GetTypeName(DBPFEntry)"/> gives, or null if csDBPF gives the same one.</summary>
+    public static string? TryGetNameMissingInCsDbpf(DBPFEntry entry)
+    {
+        var name = GetTypeName(entry);
+        return name == entry.TGI.GetEntryType() ? null : name;
+    }
 }
