@@ -185,7 +185,7 @@ public sealed partial class MainWindowViewModel
     {
         var entries = _service.Entries
             .Where(e => RadioStationPack.IsPackType(e.TGI.TypeID))
-            .Select(e => new RadioStationPack.PackEntry(e.TGI.TypeID, e.TGI.GroupID, e.TGI.InstanceID, e.IsCompressed, e.GetSize()))
+            .Select(e => new RadioStationPack.PackEntry(e.TGI.TypeID, e.TGI.GroupID, e.TGI.InstanceID, e.IsCompressed, StoredEntrySize.Of(e)))
             .ToList();
         return RadioStationPack.Validate(entries, RadioSongListBytes());
     }
