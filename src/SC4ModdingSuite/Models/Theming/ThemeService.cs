@@ -89,6 +89,7 @@ public sealed class ThemeService
             return;
         }
 
+        app.RequestedThemeVariant = VariantFor(def);
         SetBrush(app, "ThemeWindowBackground", def.WindowBackground);
         SetBrush(app, "ThemeWindowForeground", def.WindowForeground);
         SetBrush(app, "ThemeBorder", def.Border);
@@ -116,6 +117,22 @@ public sealed class ThemeService
         app.Styles.Add(style);
         _appliedStyle = style;
     }
+
+    /// <summary>
+    /// The version of FluentTheme that suits a palette. The palette covers what
+    /// <c>Styles/AppTheme.axaml</c> sets; everything else (tree arrows, disabled buttons,
+    /// scroll bars...) keeps FluentTheme's own colours, which in the dark version are white
+    /// and can't be seen on a light background.
+    /// </summary>
+    public static ThemeVariant VariantFor(ThemeDefinition theme) =>
+        Color.TryParse(theme.WindowBackground, out var background)
+        && Color.TryParse(theme.WindowForeground, out var text)
+        && Brightness(background) > Brightness(text)
+            ? ThemeVariant.Light
+            : ThemeVariant.Dark;
+
+    /// <summary>As the eye sees it (ITU-R BT.601 weights): green counts most, blue least.</summary>
+    private static double Brightness(Color color) => 0.299 * color.R + 0.587 * color.G + 0.114 * color.B;
 
     private ThemeDefinition? TryLoad(string key)
     {
