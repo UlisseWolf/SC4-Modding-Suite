@@ -23,6 +23,9 @@ public sealed class ThemeDefinition
     public string ListBoxBackground { get; init; } = "#1E1E1E";
     public string ListBoxItemSelectedBackground { get; init; } = "#333333";
 
+    /// <summary>Text of a selected row. Null in themes written before this key existed: see <see cref="ThemeService.SelectedRowText"/>.</summary>
+    public string? ListBoxItemSelectedForeground { get; init; }
+
     public string StatusForeground { get; init; } = "#66CC66";
     public string DangerForeground { get; init; } = "#CC5555";
 

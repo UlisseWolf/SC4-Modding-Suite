@@ -19,6 +19,7 @@ selection_foreground = "#FFFFFF"
 
 listbox_background = "#FFFFFF"
 listboxitem_selected_background = "#B4CDEF"
+listboxitem_selected_foreground = "#000000"
 
 status_foreground = "#004000"
 danger_foreground = "#AA0000"

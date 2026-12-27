@@ -103,7 +103,9 @@
                 <TabControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:MainWindowViewModel">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="{Binding DocumentTitle}" VerticalAlignment="Center" FontSize="12" />
+                            <!-- The tab's own color: the one of every TextBlock can't be read on a selected tab in every theme. -->
+                            <TextBlock Text="{Binding DocumentTitle}" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{Binding $parent[TabItem].Foreground}" />
                             <Button Content="x" Padding="5,0" FontSize="10" Click="OnCloseTabClick" Tag="{Binding}"
                                     ToolTip.Tip="{Binding LocalizationService.ShellCloseTabTooltip}" />
                         </StackPanel>

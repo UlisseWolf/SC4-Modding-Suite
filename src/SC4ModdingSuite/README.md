@@ -121,7 +121,11 @@ files you can edit or extend — "Bloomberg Terminal" (black/amber), "Ilive Clas
 and four color-vision-deficiency themes (protanopia, deuteranopia, tritanopia,
 achromatopsia) designed around the Okabe-Ito accessible color palette. What a palette has no
 color for, such as tree arrows and disabled buttons, follows Avalonia's light or dark theme,
-chosen by whether the palette's background is brighter than its text. A language selector
+chosen by whether the palette's background is brighter than its text. Selected rows use
+`listboxitem_selected_background` and `listboxitem_selected_foreground`; without the second, the
+app picks a text that can be read there. The files in the user's folder are never overwritten: a
+corrected built-in color replaces the old one only if nobody changed it (`ThemeFileCorrections`).
+A language selector
 uses the same approach (English, Italian, German, Spanish, French, Polish, Portuguese
 (Portugal), Portuguese (Brazil) and Japanese for the main toolbar and top-level editor actions - see
 that panel's own scope note in

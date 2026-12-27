@@ -20,6 +20,7 @@ selection_foreground = "#12081F"
 
 listbox_background = "#1A0B2E"
 listboxitem_selected_background = "#5C2A85"
+listboxitem_selected_foreground = "#00F0FF"
 
 status_foreground = "#00F0FF"
 danger_foreground = "#FF3864"

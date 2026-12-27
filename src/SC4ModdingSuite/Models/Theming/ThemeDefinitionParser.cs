@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace SC4ModdingSuite.Models;
 
 /// <summary>Parses a <c>Themes/&lt;key&gt;.toml</c> color palette file into a <see cref="ThemeDefinition"/>.</summary>
@@ -32,6 +34,7 @@ public static class ThemeDefinitionParser
             SelectionForeground = Get("selection_foreground", "#FFFFFF"),
             ListBoxBackground = listBoxBackground,
             ListBoxItemSelectedBackground = Get("listboxitem_selected_background", "#333333"),
+            ListBoxItemSelectedForeground = map.GetValueOrDefault("listboxitem_selected_foreground"),
             StatusForeground = Get("status_foreground", "#66CC66"),
             DangerForeground = Get("danger_foreground", "#CC5555"),
             // Fall back to an already-established field's value, not a new hardcoded

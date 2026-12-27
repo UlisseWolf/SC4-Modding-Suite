@@ -21,11 +21,12 @@ button_border = "#8C6A46"
 textbox_background = "#FBF6EA"
 textbox_foreground = "#2B211C"
 
-selection_background = "#4F8C82"
+selection_background = "#437A71"
 selection_foreground = "#FFFFFF"
 
 listbox_background = "#EFE4CC"
 listboxitem_selected_background = "#B99B6B"
+listboxitem_selected_foreground = "#2B211C"
 
 status_foreground = "#1F6E63"
 danger_foreground = "#8C2A2A"
