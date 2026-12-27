@@ -356,9 +356,12 @@ line endings counts as edited.
 
 ### Types and sizes csDBPF doesn't know
 
-csDBPF calls TRK, HLS, TLO, LUA, RUL and other types `BLANK / BLANKTGI`: their names come from
-`KnownFormats`. Its `GetSize()` answers 0 for every uncompressed entry read from a file:
-`StoredEntrySize` counts the stored bytes instead.
+csDBPF calls TRK, HLS, TLO, LUA, RUL and other types `BLANK / BLANKTGI`, and UI layouts too
+outside Group `96A006B0`: their names come from `KnownFormats`. It also calls XML entries
+(`88777602`) `RUL`, which is not corrected yet.
+
+Its `GetSize()` answers 0 for every uncompressed entry read from a file: `StoredEntrySize`
+counts the stored bytes instead.
 
 ### Files csDBPF can't read whole
 

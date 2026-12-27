@@ -18,6 +18,8 @@ public sealed class EntryTypeNameTests
     [InlineData(EntryTypeIds.Hitlist, "HLS - Hitlist Playlist")]
     [InlineData(EntryTypeIds.Lua, "LUA - Lua Script")]
     [InlineData(EntryTypeIds.NetworkRules, "RUL - Network Rules")]
+    // A UI layout outside the only group csDBPF knows.
+    [InlineData(EntryTypeIds.Ui, "UI")]
     // Types csDBPF does name keep its name, and a type nobody knows stays blank.
     [InlineData(EntryTypeIds.S3D, "S3D / S3D")]
     [InlineData(EntryTypeIds.Sc4Path, "PATH / SC4PATH")]

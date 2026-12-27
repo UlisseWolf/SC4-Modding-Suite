@@ -39,6 +39,8 @@ public static class KnownFormats
 {
     private static readonly Dictionary<uint, string> Names = new()
     {
+        // csDBPF names a UI layout only in Group 96A006B0. Same short name as csDBPF's.
+        [EntryTypeIds.Ui] = "UI",
         [EntryTypeIds.Track] = "TRK - Track Definition",
         [EntryTypeIds.TrackSecondary] = "TRK - Track Definition (secondary)",
         [EntryTypeIds.TrackLogic] = "TLO - Track Logic Object",
