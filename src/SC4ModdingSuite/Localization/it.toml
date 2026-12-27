@@ -66,6 +66,12 @@ lua_run = "▶ ESEGUI"
 lua_clear_output = "PULISCI OUTPUT"
 lua_save = "SALVA"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "ANNULLA"
+ui_undo_tooltip = "Annulla l'ultima modifica a questo layout. La cronologia ricomincia quando il layout viene salvato nella sua entry o si seleziona un'altra entry."
+ui_redo = "RIPRISTINA"
+ui_redo_tooltip = "Ripete l'ultima modifica annullata"
+
 # --- T21 Editor (Views/DbpfWorkspaceView.axaml, modalità "T21 Editor") ---
 t21_apply_iid = "APPLICA IID"
 t21_add = "AGGIUNGI"

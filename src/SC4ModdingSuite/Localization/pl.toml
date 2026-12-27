@@ -66,6 +66,12 @@ lua_run = "▶ URUCHOM"
 lua_clear_output = "WYCZYŚĆ WYJŚCIE"
 lua_save = "ZAPISZ"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "COFNIJ"
+ui_undo_tooltip = "Cofa ostatnią zmianę tego układu. Historia zaczyna się od nowa, gdy układ zostanie zapisany we wpisie lub gdy zostanie wybrany inny wpis."
+ui_redo = "PONÓW"
+ui_redo_tooltip = "Ponawia ostatnio cofniętą zmianę"
+
 # --- Edytor T21 (Views/DbpfWorkspaceView.axaml, tryb "T21 Editor") ---
 t21_apply_iid = "ZASTOSUJ IID"
 t21_add = "DODAJ"

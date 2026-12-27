@@ -38,5 +38,8 @@ public sealed class UiNodePropertiesDialogViewModel
     public RelayCommand InsertPropertyBeforeCommand => _document.InsertUiPropertyBeforeCommand;
     public RelayCommand RemovePropertyCommand => _document.RemoveUiPropertyCommand;
     public RelayCommand RemoveNodeCommand => _document.RemoveUiNodeCommand;
+    public RelayCommand UndoCommand => _document.UndoUiCommand;
+    public RelayCommand RedoCommand => _document.RedoUiCommand;
+    public LocalizationService LocalizationService => _document.LocalizationService;
     public RelayCommand RefreshPreviewCommand => _document.RefreshUiPreviewCommand;
 }

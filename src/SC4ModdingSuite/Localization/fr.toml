@@ -66,6 +66,12 @@ lua_run = "▶ EXÉCUTER"
 lua_clear_output = "EFFACER LA SORTIE"
 lua_save = "ENREGISTRER"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "ANNULER"
+ui_undo_tooltip = "Annule la dernière modification de cette mise en page. L'historique recommence lorsqu'elle est enregistrée dans son entrée ou qu'une autre entrée est sélectionnée."
+ui_redo = "RÉTABLIR"
+ui_redo_tooltip = "Rétablit la dernière modification annulée"
+
 # --- Éditeur T21 (Views/DbpfWorkspaceView.axaml, mode "T21 Editor") ---
 t21_apply_iid = "APPLIQUER L'IID"
 t21_add = "AJOUTER"

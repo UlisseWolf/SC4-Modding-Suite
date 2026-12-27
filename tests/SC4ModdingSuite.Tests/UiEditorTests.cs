@@ -128,6 +128,107 @@ public sealed class UiEditorTests
         Assert.Equal(241, Property(viewModel, "area").RectWidth);
     }
 
+    private static string TextOf(MainWindowViewModel viewModel)
+    {
+        viewModel.SaveUiEditorCommand.Execute(null);
+        return Encoding.UTF8.GetString(RawEntryBytes.GetDecompressed(viewModel.SelectedEntry!.Entry)!);
+    }
+
+    [Fact]
+    public void Undoing_every_edit_leaves_the_layout_as_it_was()
+    {
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder);
+        Assert.False(viewModel.UndoUiCommand.CanExecute(null) || viewModel.RedoUiCommand.CanExecute(null));
+        var picture = Picture(viewModel);
+
+        viewModel.SelectUiNodeCommand.Execute(picture);
+        Property(viewModel, "area").RectLeft = 100;
+        viewModel.AddUiPropertyCommand.Execute(null);
+        viewModel.MoveUiNode(Label(viewModel), 7, 8);
+        viewModel.ResizeUiNode(Label(viewModel), UiBoxEdges.Right, 9, 0);
+        viewModel.AddUiChildNodeCommand.Execute(null);
+        viewModel.SelectUiNodeCommand.Execute(Label(viewModel));
+        viewModel.RemoveUiNodeCommand.Execute(null);
+        viewModel.RefreshUiElementsGrid();
+        viewModel.UiElementsGrid[0].Id = "0x10";
+        viewModel.RefreshUiPreviewCommand.Execute(null);
+
+        var steps = 0;
+        while (viewModel.UndoUiCommand.CanExecute(null))
+        {
+            viewModel.UndoUiCommand.Execute(null);
+            steps++;
+        }
+
+        Assert.Equal(7, steps);
+        Assert.Equal((18, 46, 249, 24), BoxOf(viewModel, picture));
+        Assert.Equal(3, viewModel.UiPreviewBoxes.Count);
+        Assert.Equal(UiLegacyParser.Encode(UiLegacyParser.Parse(UiText)), TextOf(viewModel));
+    }
+
+    [Fact]
+    public void Undo_and_redo_keep_the_selection_and_show_the_values()
+    {
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder);
+        var tree = viewModel.UiRootNodes[0];
+        viewModel.SelectUiNodeCommand.Execute(Label(viewModel));
+        var selected = viewModel.SelectedUiNode;
+        tree.Children[0].IsDisplayed = false;
+        Property(viewModel, "caption").Value = "\"Bye\"";
+
+        viewModel.UndoUiCommand.Execute(null);
+        Assert.Same(selected, viewModel.SelectedUiNode);
+        Assert.Same(tree, viewModel.UiRootNodes[0]);
+        Assert.False(tree.Children[0].IsDisplayed);
+        Assert.Equal("\"Hi\"", Property(viewModel, "caption").Value);
+        Assert.Equal("Hi", selected!.Name);
+
+        viewModel.RedoUiCommand.Execute(null);
+        Assert.Equal("\"Bye\"", Property(viewModel, "caption").Value);
+        Assert.False(viewModel.RedoUiCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Undo_removes_an_added_element_from_the_tree_and_redo_brings_it_back()
+    {
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder);
+        viewModel.SelectUiNodeCommand.Execute(Label(viewModel));
+        viewModel.AddUiChildNodeCommand.Execute(null);
+        var added = viewModel.SelectedUiNode!.Node;
+
+        viewModel.UndoUiCommand.Execute(null);
+        Assert.Empty(viewModel.UiRootNodes[0].Children[1].Children);
+        Assert.Null(viewModel.SelectedUiNode);
+        Assert.Empty(viewModel.UiProperties);
+
+        viewModel.RedoUiCommand.Execute(null);
+        Assert.Same(added, Assert.Single(viewModel.UiRootNodes[0].Children[1].Children).Node);
+    }
+
+    [Fact]
+    public void The_undo_buttons_follow_the_history()
+    {
+        using var folder = new TempFolder();
+        var viewModel = OpenEditor(folder);
+        var (undo, redo) = (false, false);
+        viewModel.UndoUiCommand.CanExecuteChanged += (_, _) => undo = viewModel.UndoUiCommand.CanExecute(null);
+        viewModel.RedoUiCommand.CanExecuteChanged += (_, _) => redo = viewModel.RedoUiCommand.CanExecute(null);
+
+        viewModel.MoveUiNode(Label(viewModel), 7, 8);
+        Assert.True(undo && !redo);
+        viewModel.UndoUiCommand.Execute(null);
+        Assert.True(!undo && redo);
+        viewModel.RedoUiCommand.Execute(null);
+        Assert.True(undo && !redo);
+
+        // Saving reads the layout again from the entry: there is nothing left to undo.
+        viewModel.SaveUiEditorCommand.Execute(null);
+        Assert.False(undo || redo);
+    }
+
     [Fact]
     public void Only_the_properties_on_screen_are_followed()
     {

@@ -26,6 +26,7 @@ public sealed partial class MainWindowViewModel
     {
         _uiPreviewImages = new UiPreviewImages(FindImageEntry, UiElementIndex);
         UiProperties.CollectionChanged += OnUiPropertiesChanged;
+        InitializeUiUndoCommands();
 
         AddUiChildNodeCommand = new RelayCommand(_ => AddUiChildNode());
         RemoveUiNodeCommand = new RelayCommand(_ => RemoveUiNode(), _ => SelectedUiNode is not null);
@@ -221,6 +222,7 @@ public sealed partial class MainWindowViewModel
         UiPreviewBoxes.Clear();
         SelectedUiNode = null;
         _uiRoot = null;
+        StartUiHistory();
         _uiPreviewImages.Clear();
         SaveUiEditorCommand.RaiseCanExecuteChanged();
 
@@ -234,6 +236,7 @@ public sealed partial class MainWindowViewModel
             var bytes = RawEntryBytes.GetDecompressed(SelectedEntry.Entry) ?? Array.Empty<byte>();
             var text = Encoding.UTF8.GetString(bytes);
             _uiRoot = UiLegacyParser.Parse(text);
+            StartUiHistory();
 
             foreach (var child in _uiRoot.Children)
             {
@@ -293,6 +296,7 @@ public sealed partial class MainWindowViewModel
     {
         if (e.PropertyName is nameof(UiLegacyProp.Key) or nameof(UiLegacyProp.Value))
         {
+            RecordUiEdit(sender as UiLegacyProp);
             RefreshUiPreview();
         }
     }
@@ -492,9 +496,10 @@ public sealed partial class MainWindowViewModel
         RefreshUiPreview();
     }
 
-    /// <summary>Same "area"/"caption"/"fillcolor" reading and parent-relative offsetting as Ilive Reader's BuildPreviewUI (ui_common.cpp) - see UiPreviewControl for the actual drawing.</summary>
+    /// <summary>Same "area"/"caption"/"fillcolor" reading and parent-relative offsetting as Ilive Reader's BuildPreviewUI (ui_common.cpp) - see UiPreviewControl for the actual drawing. Every edit ends here, so this is also where it is recorded for UNDO.</summary>
     private void RefreshUiPreview()
     {
+        RecordUiEdit();
         try
         {
             var collected = new List<UiPreviewControl.PreviewBox>();

@@ -81,6 +81,8 @@ a hex+ASCII dump.
   resize it. The "ALL ELEMENTS" view shows the stored text.
 - In the preview, dragging an edge or a corner of the selected box resizes it (`UiBoxResize`);
   dragging anywhere else moves a box. The size is written when the button is released.
+- **UNDO** / **REDO** (`UiEditHistory`) cover every edit of the layout, up to 100 steps; keys
+  typed quickly in one property count as one. SAVE and selecting another entry start again.
 
 **LTEXT editor**
 - Per-language save, "save for every detected language at once", and Poedit `.po`/`.pot`

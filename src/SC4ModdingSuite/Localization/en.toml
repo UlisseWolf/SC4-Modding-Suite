@@ -66,6 +66,12 @@ lua_run = "▶ RUN"
 lua_clear_output = "CLEAR OUTPUT"
 lua_save = "SAVE"
 
+# --- UI Editor (toolbar and Properties dialog) ---
+ui_undo = "UNDO"
+ui_undo_tooltip = "Undo the last change to this layout. The history starts again when the layout is saved into its entry or another entry is selected."
+ui_redo = "REDO"
+ui_redo_tooltip = "Make the last undone change again"
+
 # --- T21 Editor (Views/DbpfWorkspaceView.axaml, "T21 Editor" mode) ---
 t21_apply_iid = "APPLY IID"
 t21_add = "ADD"
