@@ -19,7 +19,7 @@ public partial class UiElementsGridDialog : Window
 
     private MainWindowViewModel ViewModel => (MainWindowViewModel)DataContext!;
 
-    /// <summary>Same reasoning as UiNodePropertiesDialog's own OnPropertyCellEditEnded: an edit here (Id/Caption/Area/FillColor) should show up in the preview immediately, not only after switching tabs.</summary>
+    /// <summary>An edit here (Id/Caption/Area/FillColor) should show up in the preview immediately, not only after switching tabs.</summary>
     private void OnGridCellEditEnded(object? sender, DataGridCellEditEndedEventArgs e)
     {
         if (ViewModel.RefreshUiPreviewCommand.CanExecute(null))

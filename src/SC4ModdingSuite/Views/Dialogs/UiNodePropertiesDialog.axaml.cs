@@ -22,18 +22,6 @@ public partial class UiNodePropertiesDialog : Window
 
     private UiNodePropertiesDialogViewModel ViewModel => (UiNodePropertiesDialogViewModel)DataContext!;
 
-    private void OnPropertyCellEditEnded(object? sender, DataGridCellEditEndedEventArgs e) => RefreshPreview();
-
-    /// <summary>
-    /// Same purpose as OnPropertyCellEditEnded above, for the type-aware editors (checkbox/
-    /// color/rect/xy fields - see UiNodePropertiesDialog.axaml's DataGridTemplateColumn):
-    /// those commit through their own two-way bindings on UiLegacyProp immediately (no
-    /// DataGrid cell-edit lifecycle involved), so the preview needs its own nudge here too.
-    /// </summary>
-    private void OnTypedPropertyEdited(object? sender, RoutedEventArgs e) => RefreshPreview();
-
-    private void OnTypedPropertyEdited(object? sender, NumericUpDownValueChangedEventArgs e) => RefreshPreview();
-
     /// <summary>This dialog's own copy of the main toolbar's "ADD CHILD" button (see DbpfWorkspaceView.axaml.cs.OnAddUiChildClick) - opens the same template picker, then adds under whichever node this dialog is currently showing.</summary>
     private async void OnAddChildClick(object? sender, RoutedEventArgs e)
     {
@@ -43,14 +31,6 @@ public partial class UiNodePropertiesDialog : Window
         if (dialog.Confirmed)
         {
             ViewModel.Document.AddUiChildNode(dialog.SelectedTemplate);
-        }
-    }
-
-    private void RefreshPreview()
-    {
-        if (ViewModel.RefreshPreviewCommand.CanExecute(null))
-        {
-            ViewModel.RefreshPreviewCommand.Execute(null);
         }
     }
 }

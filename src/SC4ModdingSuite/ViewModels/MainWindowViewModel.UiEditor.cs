@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -23,6 +25,7 @@ public sealed partial class MainWindowViewModel
     private void InitializeUiEditorCommands()
     {
         _uiPreviewImages = new UiPreviewImages(FindImageEntry, UiElementIndex);
+        UiProperties.CollectionChanged += OnUiPropertiesChanged;
 
         AddUiChildNodeCommand = new RelayCommand(_ => AddUiChildNode());
         RemoveUiNodeCommand = new RelayCommand(_ => RemoveUiNode(), _ => SelectedUiNode is not null);
@@ -251,6 +254,38 @@ public sealed partial class MainWindowViewModel
             {
                 UiProperties.Add(prop);
             }
+        }
+    }
+
+    /// <summary>The properties in <see cref="UiProperties"/>, which can't be asked for them once it has been cleared.</summary>
+    private readonly HashSet<UiLegacyProp> _followedUiProperties = new();
+
+    /// <summary>
+    /// Follows the properties shown for the selected node, so the preview changes with them.
+    /// The properties themselves are followed, not the fields of the Properties dialog: a
+    /// NumericUpDown raises ValueChanged before its binding has written the value, so the
+    /// preview was always one key behind (typing 145 showed 14).
+    /// </summary>
+    private void OnUiPropertiesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var gone in _followedUiProperties.Except(UiProperties).ToList())
+        {
+            gone.PropertyChanged -= OnUiPropertyEdited;
+            _followedUiProperties.Remove(gone);
+        }
+
+        foreach (var added in UiProperties.Where(_followedUiProperties.Add))
+        {
+            added.PropertyChanged += OnUiPropertyEdited;
+        }
+    }
+
+    /// <summary>Every edit changes the key or the value; the other notifications only follow from those two.</summary>
+    private void OnUiPropertyEdited(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(UiLegacyProp.Key) or nameof(UiLegacyProp.Value))
+        {
+            RefreshUiPreview();
         }
     }
 
