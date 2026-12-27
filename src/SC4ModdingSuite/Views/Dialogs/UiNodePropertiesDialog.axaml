@@ -35,7 +35,7 @@
              property grid (g_aUIPropType[]): a checkbox for boolean-kind props
              (winflag_visible, autosize, transparent, ...), R/G/B number fields + a swatch
              for color-kind props (fillcolor, forecolor, colorfontnormal, ...), and
-             Left/Top/Right/Bottom or X/Y number fields for rect-/xy-kind props (area,
+             Left/Top/Width/Height or X/Y number fields for rect-/xy-kind props (area,
              imagerect, gutters, textoffsets, ...) - see UiPropertyTypeCatalog for the full
              list, and UiLegacyProp for how each of these edits the SAME underlying "(...)"
              text Value uses under the hood, so nothing here changes what actually gets
@@ -72,10 +72,10 @@
                                     <NumericUpDown Value="{Binding RectLeft}" Width="66" FontSize="10" ShowButtonSpinner="False" />
                                     <TextBlock Text="T" VerticalAlignment="Center" FontSize="10" />
                                     <NumericUpDown Value="{Binding RectTop}" Width="66" FontSize="10" ShowButtonSpinner="False" />
-                                    <TextBlock Text="R" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding RectRight}" Width="66" FontSize="10" ShowButtonSpinner="False" />
-                                    <TextBlock Text="B" VerticalAlignment="Center" FontSize="10" />
-                                    <NumericUpDown Value="{Binding RectBottom}" Width="66" FontSize="10" ShowButtonSpinner="False" />
+                                    <TextBlock Text="W" VerticalAlignment="Center" FontSize="10" />
+                                    <NumericUpDown Value="{Binding RectWidth}" Width="66" FontSize="10" ShowButtonSpinner="False" />
+                                    <TextBlock Text="H" VerticalAlignment="Center" FontSize="10" />
+                                    <NumericUpDown Value="{Binding RectHeight}" Width="66" FontSize="10" ShowButtonSpinner="False" />
                                 </StackPanel>
 
                                 <StackPanel IsVisible="{Binding IsXy}" Orientation="Horizontal" Spacing="3">

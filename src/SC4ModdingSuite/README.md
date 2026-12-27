@@ -76,6 +76,9 @@ a hex+ASCII dump.
   template" (picks a real, already-correctly-authored node of the same element type from
   elsewhere in the currently open package or Plugins folder, rather than guessing at a
   blank one's properties).
+- Rectangles (`area`, `imagerect`, ...) are stored as `(left,top,right,bottom)` and edited as
+  left, top, width and height, like in Ilive Reader: left and top move the box, width and height
+  resize it. The "ALL ELEMENTS" view shows the stored text.
 
 **LTEXT editor**
 - Per-language save, "save for every detected language at once", and Poedit `.po`/`.pot`

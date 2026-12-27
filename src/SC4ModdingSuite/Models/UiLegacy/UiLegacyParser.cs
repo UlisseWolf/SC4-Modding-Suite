@@ -61,8 +61,8 @@ public sealed class UiLegacyProp : INotifyPropertyChanged
             OnChanged(nameof(BoolValue));
             OnChanged(nameof(RectLeft));
             OnChanged(nameof(RectTop));
-            OnChanged(nameof(RectRight));
-            OnChanged(nameof(RectBottom));
+            OnChanged(nameof(RectWidth));
+            OnChanged(nameof(RectHeight));
             OnChanged(nameof(XyX));
             OnChanged(nameof(XyY));
             OnChanged(nameof(ColorR));
@@ -90,29 +90,38 @@ public sealed class UiLegacyProp : INotifyPropertyChanged
     // UiNodePropertiesDialog.axaml's type-aware editors) is itself a decimal - keeping
     // these the same type avoids needing a value converter for every single field.
 
+    // The file stores the edges, "(left,top,right,bottom)". The fields are the position and the
+    // size instead, as in Ilive Reader: moving a box must not change its size, and nobody should
+    // have to subtract two edges to know it.
+
     public decimal RectLeft
     {
         get => UiValueFormat.ParseRect(Value).Left;
-        set { var r = UiValueFormat.ParseRect(Value); Value = UiValueFormat.FormatRect((int)value, r.Top, r.Right, r.Bottom); }
+        set => SetRect(value, RectTop, RectWidth, RectHeight);
     }
 
     public decimal RectTop
     {
         get => UiValueFormat.ParseRect(Value).Top;
-        set { var r = UiValueFormat.ParseRect(Value); Value = UiValueFormat.FormatRect(r.Left, (int)value, r.Right, r.Bottom); }
+        set => SetRect(RectLeft, value, RectWidth, RectHeight);
     }
 
-    public decimal RectRight
+    public decimal RectWidth
     {
-        get => UiValueFormat.ParseRect(Value).Right;
-        set { var r = UiValueFormat.ParseRect(Value); Value = UiValueFormat.FormatRect(r.Left, r.Top, (int)value, r.Bottom); }
+        get { var r = UiValueFormat.ParseRect(Value); return (decimal)r.Right - r.Left; }
+        set => SetRect(RectLeft, RectTop, value, RectHeight);
     }
 
-    public decimal RectBottom
+    public decimal RectHeight
     {
-        get => UiValueFormat.ParseRect(Value).Bottom;
-        set { var r = UiValueFormat.ParseRect(Value); Value = UiValueFormat.FormatRect(r.Left, r.Top, r.Right, (int)value); }
+        get { var r = UiValueFormat.ParseRect(Value); return (decimal)r.Bottom - r.Top; }
+        set => SetRect(RectLeft, RectTop, RectWidth, value);
     }
+
+    private void SetRect(decimal left, decimal top, decimal width, decimal height) =>
+        Value = UiValueFormat.FormatRect(ClampInt(left), ClampInt(top), ClampInt(left + width), ClampInt(top + height));
+
+    private static int ClampInt(decimal value) => (int)System.Math.Clamp(value, int.MinValue, int.MaxValue);
 
     public decimal XyX
     {

@@ -236,7 +236,8 @@ All entries use Group ID `0x5AD10CA3`; audio instances are unique across the fou
 
 Element tree with per-node visibility, a type-aware property editor (bool, rect, color, xy,
 string), an *All Elements* spreadsheet view, and *add child from template*, which copies a
-correctly authored node of the same type from your open package or Plugins folder.
+correctly authored node of the same type from your open package or Plugins folder. Rectangles
+are edited as left, top, width and height; the file keeps its own left, top, right and bottom.
 
 ### Lua editor and recorder
 
